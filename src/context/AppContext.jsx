@@ -1,128 +1,141 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 
-const AppContext = createContext();
+const AppContext = createContext(null);
 
-export const useApp = () => {
-  const context = useContext(AppContext);
-  if (!context) throw new Error('useApp must be used within an AppProvider');
-  return context;
+const STORAGE_KEY = 'tapguard_state';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveState(state) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch { /* storage full or unavailable — fail silently */ }
+}
+
+// Older saves used different style keys — map them to the current set.
+const STYLE_MIGRATIONS = {
+  bottom: 'open-guard', wrestling: 'standing',
+  dlr: 'open-guard', spider: 'open-guard', 'x-guard': 'open-guard', slx: 'open-guard',
+  'knee-slice': 'passing', 'float-pass': 'passing',
+  'side-control': 'pins', mount: 'pins', 'north-south': 'pins',
+  ashi: 'leg-lock', saddle: 'leg-lock',
 };
+const CURRENT_STYLES = new Set([
+  'standing', 'judo', 'closed-guard', 'open-guard', 'half-guard', 'butterfly', 'rubber',
+  'passing', 'pressure', 'pins', 'back-control', 'leg-lock', 'sub-hunting',
+]);
+function migrateStyles(input) {
+  const arr = Array.isArray(input) ? input : [];
+  const mapped = arr
+    .map(s => (CURRENT_STYLES.has(s) ? s : STYLE_MIGRATIONS[s]))
+    .filter(Boolean);
+  return Array.from(new Set(mapped));
+}
 
+const DEFAULT_COMP = { guard: 3, pass: 3, sub: 3, esc: 3, takedown: 3, position: 3 };
+
+// Belt values come from two places: the settings menu (white/blue/…) and
+// onboarding's experience levels (beginner/intermediate/…). Cover both.
 const BELT_COLORS = {
-  White: '#ffffff',
-  Blue: '#3b82f6',
-  Purple: '#a855f7',
-  Brown: '#92400e',
-  Black: '#18181b'
+  white: '#dddddd', blue: '#3498db', purple: '#9b59b6', brown: '#8B4513', black: '#555555',
+  beginner: '#dddddd', intermediate: '#3498db', advanced: '#9b59b6', expert: '#8B4513',
 };
 
-export const AppProvider = ({ children }) => {
-  // Onboarding / Profile
-  const [nickname, setNickname] = useState('TAPGUARD USER');
-  const [belt, setBelt] = useState('White');
-  const [comp, setComp] = useState(false);
-  const [styles, setStyles] = useState([]);
-  const [goals, setGoals] = useState([]);
-  const [onboarded, setOnboarded] = useState(false);
+const FOCUS_MAP = {
+  guard: 'HIP ESCAPE MECHANICS', pass: 'KNEE SLICE FUNDAMENTALS',
+  sub: 'ARM LOCK SETUPS', esc: 'BRIDGE & SHRIMP SERIES',
+  takedown: 'SINGLE LEG ENTRIES', position: 'SCARF HOLD CONTROL',
+};
 
-  // App State
+export function AppProvider({ children }) {
+  // Read saved state once, before the first render, so nothing gets overwritten with defaults.
+  const [saved] = useState(loadState);
+
+  // Onboarding — older saves called this `onboardingDone`
+  const [onboarded, setOnboarded] = useState(saved.onboarded ?? saved.onboardingDone ?? false);
   const [activeTab, setActiveTab] = useState('dash');
-  const [theme, setTheme] = useState('dark');
 
-  // Training Plan
-  const [freq, setFreq] = useState(3);
-  const [scFreq, setScFreq] = useState(2);
-  const [bjjDays, setBjjDays] = useState([]); // Array of indices 0-6
-  const [workoutDays, setWorkoutDays] = useState([]); // Array of indices 0-6
+  // Profile
+  const [nickname, setNickname] = useState(saved.nickname ?? '');
+  const [belt,     setBelt]     = useState(typeof saved.belt === 'string' ? saved.belt.toLowerCase() : '');
+  const [giPref,   setGiPref]   = useState(saved.giPref   ?? '');
+  const [sex,      setSex]      = useState(saved.sex      ?? '');
+  const [weight,   setWeight]   = useState(saved.weight   ?? '');
+  const [height,   setHeight]   = useState(saved.height   ?? '');
+  const [bodyType, setBodyType] = useState(saved.bodyType ?? '');
+  const [styles,   setStyles]   = useState(() => migrateStyles(saved.styles));
+  const [goals,    setGoals]    = useState(saved.goals ?? []);
+  const [comp,     setComp]     = useState(
+    saved.comp && typeof saved.comp === 'object' ? { ...DEFAULT_COMP, ...saved.comp } : DEFAULT_COMP
+  );
 
-  // Progress Tracking
-  const [exerciseDone, setExerciseDone] = useState({}); // { 'day-ex': bool }
-  const [logs, setLogsState] = useState({}); // { 'day-ex-set': { reps, weight } }
+  // Training plan
+  const [freq,        setFreq]        = useState(saved.freq        ?? '');
+  const [scFreq,      setScFreq]      = useState(saved.scFreq      ?? '');
+  const [bjjDays,     setBjjDays]     = useState(saved.bjjDays     ?? []);
+  const [workoutDays, setWorkoutDays] = useState(saved.workoutDays ?? []);
 
+  // Progress tracking
+  const [exerciseDone,  setExerciseDone]  = useState(saved.exerciseDone  ?? {}); // { 'day-ex': bool }
+  const [setLogs,       setSetLogs]       = useState(saved.setLogs       ?? {}); // { 'day-ex-set': { reps, weight } }
+  const [bjjHabitsDone, setBjjHabitsDone] = useState(saved.bjjHabitsDone ?? {}); // { 'day-habitId': bool }
 
-  // Journaling
-  const [notes, setNotes] = useState([]);
-  const [sessions, setSessions] = useState([]); // Rolls
+  // Journal
+  const [notes,    setNotes]    = useState(saved.notes    ?? []);
+  const [sessions, setSessions] = useState(saved.sessions ?? []);
 
-  // BJJ Habits
-  const [bjjHabitsDone, setBjjHabitsDone] = useState({}); // { 'dayIdx-habitId': bool }
-
-  // Persist state to localStorage
+  // Theme — the CSS reads data-theme on <html>
+  const [theme, setTheme] = useState(saved.theme ?? 'dark');
   useEffect(() => {
-    const saved = localStorage.getItem('tapguard_state');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (parsed.nickname) setNickname(parsed.nickname);
-      if (parsed.belt) setBelt(parsed.belt);
-      if (parsed.comp !== undefined) setComp(parsed.comp);
-      if (parsed.styles) setStyles(parsed.styles);
-      if (parsed.goals) setGoals(parsed.goals);
-      if (parsed.onboarded !== undefined) setOnboarded(parsed.onboarded);
-      if (parsed.theme) setTheme(parsed.theme);
-      if (parsed.freq) setFreq(parsed.freq);
-      if (parsed.scFreq) setScFreq(parsed.scFreq);
-      if (parsed.bjjDays) setBjjDays(parsed.bjjDays);
-      if (parsed.workoutDays) setWorkoutDays(parsed.workoutDays);
-      if (parsed.exerciseDone) setExerciseDone(parsed.exerciseDone);
-      if (parsed.setLogs) setLogsState(parsed.setLogs);
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
 
-      if (parsed.notes) setNotes(parsed.notes);
-      if (parsed.sessions) setSessions(parsed.sessions);
-      if (parsed.bjjHabitsDone) setBjjHabitsDone(parsed.bjjHabitsDone);
-    }
-  }, []);
-
+  // Persist everything
   useEffect(() => {
-    const state = {
-      nickname, belt, comp, styles, goals, onboarded, theme,
-      freq, scFreq, bjjDays, workoutDays, exerciseDone, setLogs: logs,
-      notes, sessions, bjjHabitsDone
-    };
-    localStorage.setItem('tapguard_state', JSON.stringify(state));
+    saveState({
+      onboarded,
+      nickname, belt, giPref, sex, weight, height, bodyType, styles, goals, comp,
+      freq, scFreq, bjjDays, workoutDays,
+      exerciseDone, setLogs, bjjHabitsDone,
+      notes, sessions, theme,
+    });
   }, [
-    nickname, belt, comp, styles, goals, onboarded, theme,
-    freq, scFreq, bjjDays, workoutDays, exerciseDone, logs,
-    notes, sessions, bjjHabitsDone
+    onboarded,
+    nickname, belt, giPref, sex, weight, height, bodyType, styles, goals, comp,
+    freq, scFreq, bjjDays, workoutDays,
+    exerciseDone, setLogs, bjjHabitsDone,
+    notes, sessions, theme,
   ]);
 
+  // ── Actions ────────────────────────────────────────────────────────────────
+  const finishOnboarding = () => {
+    setOnboarded(true);
+    setActiveTab('dash');
+  };
 
   const toggleExercise = (dayIdx, exIdx) => {
     const key = `${dayIdx}-${exIdx}`;
     setExerciseDone(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const getSetLog = (dayIdx, exIdx, setIdx) => {
-    return logs[`${dayIdx}-${exIdx}-${setIdx}`] || { reps: '', weight: '' };
-  };
+  const getSetLog = (dayIdx, exIdx, setIdx) =>
+    setLogs[`${dayIdx}-${exIdx}-${setIdx}`] || { reps: '', weight: '' };
 
+  // The set before this one — used as the placeholder for the next set
+  const getPrevSetLog = (dayIdx, exIdx, setIdx) =>
+    setIdx > 0 ? getSetLog(dayIdx, exIdx, setIdx - 1) : { reps: '', weight: '' };
 
-  const updateSetLog = (dayIdx, exIdx, setIdx, key, value) => {
-    const logKey = `${dayIdx}-${exIdx}-${setIdx}`;
-    setLogsState(prev => {
-      const current = prev[logKey] || { reps: '', weight: '' };
-      const nextData = (typeof key === 'string') ? { [key]: value } : key;
-      return {
-        ...prev,
-        [logKey]: { ...current, ...nextData }
-      };
-    });
-  };
-
-
-  const getPrevSetLog = (dayIdx, exIdx, setIdx) => {
-    return { reps: '', weight: '' };
-  };
-
-  const addNote = (note) => {
-    setNotes(prev => [{ ...note, id: Date.now() }, ...prev]);
-  };
-
-  const updateNote = (id, data) => {
-    setNotes(prev => prev.map(n => n.id === id ? { ...n, ...data } : n));
-  };
-
-  const addSession = (session) => {
-    setSessions(prev => [session, ...prev]);
+  // Accepts either (…, 'reps', '8') or (…, { reps: '8', weight: '135' })
+  const updateSetLog = (dayIdx, exIdx, setIdx, field, value) => {
+    const key = `${dayIdx}-${exIdx}-${setIdx}`;
+    const patch = typeof field === 'string' ? { [field]: value } : field;
+    setSetLogs(prev => ({ ...prev, [key]: { ...(prev[key] || { reps: '', weight: '' }), ...patch } }));
   };
 
   const toggleBjjHabit = (dayIdx, habitId) => {
@@ -130,38 +143,49 @@ export const AppProvider = ({ children }) => {
     setBjjHabitsDone(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const finishOnboarding = () => {
-    setOnboarded(true);
-    setActiveTab('dash');
-  };
+  const addNote    = (note) => setNotes(prev => [{ ...note, id: Date.now() }, ...prev]);
+  const updateNote = (id, data) => setNotes(prev => prev.map(n => (n.id === id ? { ...n, ...data } : n)));
+  const addSession = (session) => setSessions(prev => [session, ...prev]);
 
-  const beltColor = BELT_COLORS[belt] || BELT_COLORS.White;
-  const lowestComp = comp;
+  // ── Derived ────────────────────────────────────────────────────────────────
+  const lowestComp = Object.entries(comp).sort((a, b) => a[1] - b[1])[0][0];
+  const focusSkill = FOCUS_MAP[lowestComp];
+  const beltColor  = BELT_COLORS[belt] || BELT_COLORS.white;
 
-  const value = {
-    nickname, setNickname,
-    belt, setBelt,
-    beltColor,
-    comp, setComp,
-    styles, setStyles,
-    goals, setGoals,
-    onboarded, setOnboarded,
-    finishOnboarding,
-    activeTab, setActiveTab,
+  return (
+    <AppContext.Provider value={{
+      onboarded, setOnboarded, finishOnboarding,
+      activeTab, setActiveTab,
+      nickname, setNickname,
+      belt, setBelt,
+      giPref, setGiPref,
+      sex, setSex,
+      weight, setWeight,
+      height, setHeight,
+      bodyType, setBodyType,
+      styles, setStyles,
+      goals, setGoals,
+      comp, setComp,
+      freq, setFreq,
+      scFreq, setScFreq,
+      bjjDays, setBjjDays,
+      workoutDays, setWorkoutDays,
+      exerciseDone, toggleExercise,
+      setLogs, getSetLog, getPrevSetLog, updateSetLog,
+      bjjHabitsDone, toggleBjjHabit,
+      notes, addNote, updateNote,
+      sessions, addSession,
+      theme, setTheme,
+      lowestComp, focusSkill, beltColor,
+    }}>
+      {children}
+    </AppContext.Provider>
+  );
+}
 
-    theme, setTheme,
-    freq, setFreq,
-    scFreq, setScFreq,
-    bjjDays, setBjjDays,
-    workoutDays, setWorkoutDays,
-    exerciseDone, toggleExercise,
-    setLogs: setLogsState, getSetLog, updateSetLog, getPrevSetLog,
-
-    notes, addNote, updateNote,
-    sessions, addSession,
-    bjjHabitsDone, toggleBjjHabit,
-    lowestComp
-  };
-
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+// eslint-disable-next-line react-refresh/only-export-components
+export const useApp = () => {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside <AppProvider>');
+  return ctx;
 };

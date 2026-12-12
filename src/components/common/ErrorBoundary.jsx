@@ -10,6 +10,14 @@ class ErrorBoundary extends React.Component {
     return { hasError: true, error };
   }
 
+  // Clear the error when the user switches tabs, so one broken screen
+  // doesn't lock them out of the rest of the app.
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && prevProps.name !== this.props.name) {
+      this.setState({ hasError: false, error: null });
+    }
+  }
+
   componentDidCatch(error, errorInfo) {
     console.error("Uncaught error in " + (this.props.name || "Component") + ":", error, errorInfo);
   }
