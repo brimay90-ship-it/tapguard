@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
+import { DATA, CAT } from '../../data/techniques';
 
 const G = '#0BF571';
 const FEELS = [
@@ -19,7 +20,10 @@ export default function NoteEditor({ note: existingNote, onClose }) {
   const [title,        setTitle]        = useState(existingNote?.title        ?? '');
   const [notesCovered, setNotesCovered] = useState(existingNote?.notesCovered || existingNote?.note || '');
   const [notesExtra,   setNotesExtra]   = useState(existingNote?.notesExtra   || '');
-  const [moves,    setMoves]    = useState(existingNote?.moves    ?? []);
+  const [moves, setMoves] = useState(() => {
+    const raw = existingNote?.moves ?? [];
+    return raw.map(m => typeof m === 'string' ? { name: m, count: 1 } : m);
+  });
   const [mi,       setMi]       = useState(''); // Move input
   const [feel,     setFeel]     = useState(existingNote?.feel     ?? null);
   const [category, setCategory] = useState(existingNote?.category ?? 'Techniques');
@@ -33,11 +37,31 @@ export default function NoteEditor({ note: existingNote, onClose }) {
   const [si,            setSi]            = useState(''); // Style input
   const [sparringNotes, setSparringNotes] = useState(existingNote?.sparringNotes ?? '');
 
+  // Move Picker State
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredTechs = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return DATA.slice(0, 15);
+    
+    return DATA.filter(t => 
+      t.name.toLowerCase().includes(q) || 
+      (t.aka || []).some(a => a.toLowerCase().includes(q)) ||
+      t.category.toLowerCase().includes(q) ||
+      t.subcategory?.toLowerCase().includes(q)
+    ).slice(0, 15);
+  }, [searchQuery]);
+
   const addTag = (val, setter) => {
     if (!val.trim()) return;
     setter(p => [...p, val.trim()]);
   };
   const remTag = (i, setter) => setter(p => p.filter((_, idx) => idx !== i));
+  
+  const updateMoveCount = (index, delta) => {
+    setMoves(prev => prev.map((m, i) => i === index ? { ...m, count: Math.max(1, m.count + delta) } : m));
+  };
 
   const save = () => {
     const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -140,17 +164,118 @@ export default function NoteEditor({ note: existingNote, onClose }) {
               <p style={lbl}>Moves Practiced</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
                 {moves.map((m, i) => (
-                  <div key={i} style={{ padding: '6px 12px', background: G+'11', border: `1px solid ${G}33`, borderRadius: 50, fontSize: 12, fontWeight: 600, color: 'var(--text-pri)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                    {m}<span onClick={() => remTag(i, setMoves)} style={{ color: G, cursor: 'pointer', fontSize: 16 }}>×</span>
+                  <div key={i} style={{ 
+                    padding: '6px 12px', background: G+'11', border: `1px solid ${G}33`, 
+                    borderRadius: 50, fontSize: 12, fontWeight: 600, color: 'var(--text-pri)', 
+                    display: 'flex', alignItems: 'center', gap: 10 
+                  }}>
+                    <span style={{ flexShrink: 0 }}>{m.name}</span>
+                    
+                    <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.05)', borderRadius: 20, padding: '2px 4px', gap: 6, border: '1px solid var(--border)' }}>
+                      <button onClick={() => updateMoveCount(i, -1)} style={{ background: 'none', border: 'none', color: G, width: 20, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: 16, padding: 0 }}>-</button>
+                      <span style={{ fontSize: 11, fontWeight: 800, minWidth: 14, textAlign: 'center' }}>{m.count}</span>
+                      <button onClick={() => updateMoveCount(i, 1)} style={{ background: 'none', border: 'none', color: G, width: 20, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: 16, padding: 0 }}>+</button>
+                    </div>
+
+                    <span onClick={() => remTag(i, setMoves)} style={{ color: G, cursor: 'pointer', fontSize: 16, fontWeight: 900, marginLeft: 2 }}>×</span>
                   </div>
                 ))}
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input style={{ ...inp, flex: 1 }} placeholder="Add a move..." value={mi} onChange={e => setMi(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && (addTag(mi, setMoves), setMi(''))}
-                  onFocus={e => e.target.style.borderColor = G}
-                />
-                <button onClick={() => (addTag(mi, setMoves), setMi(''))} style={{ background: G, border: 'none', borderRadius: 10, padding: '0 16px', fontWeight: 900 }}>+</button>
+              <div style={{ display: 'flex', gap: 8, position: 'relative' }}>
+                <div style={{ flex: 1, position: 'relative' }}>
+                  <input 
+                    style={{ ...inp, width: '100%' }} 
+                    placeholder="Search for a technique..." 
+                    value={searchQuery} 
+                    onChange={e => {
+                      setSearchQuery(e.target.value);
+                      setIsPickerOpen(true);
+                    }}
+                    onFocus={() => setIsPickerOpen(true)}
+                  />
+                  
+                  {isPickerOpen && (
+                    <div style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 8px)',
+                      left: 0,
+                      right: 0,
+                      background: 'var(--bg-total)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 16,
+                      boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
+                      zIndex: 100,
+                      maxHeight: 300,
+                      overflowY: 'auto',
+                      padding: 8,
+                      animation: 'fadeUp 0.15s ease'
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 10px 8px', borderBottom: '1px solid var(--border)', marginBottom: 8 }}>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-sec)', letterSpacing: 1.5 }}>
+                          {searchQuery ? 'SEARCH RESULTS' : 'POPULAR TECHNIQUES'}
+                        </span>
+                        <button onClick={(e) => { e.stopPropagation(); setIsPickerOpen(false); }} style={{ background: 'none', border: 'none', color: 'var(--text-sec)', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}>CLOSE</button>
+                      </div>
+
+                      {filteredTechs.length > 0 ? (
+                        filteredTechs.map(t => (
+                          <div 
+                            key={t.id} 
+                            onClick={() => {
+                              const existingIdx = moves.findIndex(m => m.name === t.name);
+                              if (existingIdx === -1) {
+                                setMoves([...moves, { name: t.name, count: 1 }]);
+                              } else {
+                                updateMoveCount(existingIdx, 1);
+                              }
+                              setSearchQuery('');
+                              setIsPickerOpen(false);
+                            }}
+                            style={{
+                              padding: '12px 16px',
+                              borderRadius: 10,
+                              cursor: 'pointer',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 2,
+                              transition: 'background 0.2s'
+                            }}
+                            onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-page)'}
+                            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                          >
+                            <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-pri)' }}>{t.name}</span>
+                            <span style={{ fontSize: 10, color: CAT[t.category] || 'var(--text-sec)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.5 }}>
+                              {t.category}
+                            </span>
+                          </div>
+                        ))
+                      ) : (
+                        <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-sec)', fontSize: 13 }}>
+                          No known techniques found for "{searchQuery}"
+                          <div 
+                            onClick={() => {
+                              const existingIdx = moves.findIndex(m => m.name === searchQuery);
+                              if (existingIdx === -1) {
+                                setMoves([...moves, { name: searchQuery, count: 1 }]);
+                              } else {
+                                updateMoveCount(existingIdx, 1);
+                              }
+                              setSearchQuery('');
+                              setIsPickerOpen(false);
+                            }}
+                            style={{ 
+                              marginTop: 12, padding: '8px 12px', background: G+'22', 
+                              color: G, borderRadius: 8, fontSize: 11, fontWeight: 800,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            ADD "{searchQuery}" ANYWAY
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

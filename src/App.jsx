@@ -7,6 +7,8 @@ import Rolls from './components/rolls/Rolls';
 import Notes from './components/notes/Notes';
 import Training from './components/training/Training';
 import HamburgerMenu from './components/menu/HamburgerMenu';
+import ErrorBoundary from './components/common/ErrorBoundary';
+
 
 // ── Brand tokens (from Figma ColorSystem.tsx) ─────────────────────────────────
 export const t = {
@@ -144,7 +146,8 @@ function Splash({ onDone }) {
 
 // ── Main app shell ────────────────────────────────────────────────────────────
 function MainApp() {
-  const { activeTab, setActiveTab, belt, beltColor, onboardingDone } = useApp();
+  const { activeTab, setActiveTab, belt, beltColor, onboarded } = useApp();
+
   const [tabKey, setTabKey] = useState(0);
 
   const handleTabSwitch = (tab) => {
@@ -153,7 +156,8 @@ function MainApp() {
     setTabKey(k => k + 1);
   };
 
-  if (!onboardingDone) return <Onboarding />;
+  if (!onboarded) return <Onboarding />;
+
 
   const beltLabel = belt
     ? belt.charAt(0).toUpperCase() + belt.slice(1)
@@ -200,22 +204,25 @@ function MainApp() {
         WebkitOverflowScrolling: 'touch',
         padding: activeTab === 'matrix' ? '55px 0 0' : '55px 0 180px', // Clear header always
       }}>
-        {NAV.map(tab => (
-          <div key={tab.id} style={{
-            display: activeTab === tab.id ? 'flex' : 'none',
-            flexDirection: 'column',
-            height: tab.id === 'matrix' ? '100%' : 'auto',
-            animation: activeTab === tab.id ? 'tabEnter 0.28s ease both' : 'none',
-            position: 'relative',
-          }}>
-            {tab.id === 'dash'     && <Dashboard key={tabKey} />}
-            {tab.id === 'matrix'   && <BJJFlowBuilder />}
-            {tab.id === 'roll'     && <Rolls />}
-            {tab.id === 'notes'    && <Notes />}
-            {tab.id === 'training' && <Training />}
-          </div>
-        ))}
+        <ErrorBoundary name={activeTab.toUpperCase()}>
+          {NAV.map(tab => (
+            <div key={tab.id} style={{
+              display: activeTab === tab.id ? 'flex' : 'none',
+              flexDirection: 'column',
+              height: tab.id === 'matrix' ? '100%' : 'auto',
+              animation: activeTab === tab.id ? 'tabEnter 0.28s ease both' : 'none',
+              position: 'relative',
+            }}>
+              {tab.id === 'dash'     && <Dashboard key={tabKey} />}
+              {tab.id === 'matrix'   && <BJJFlowBuilder />}
+              {tab.id === 'roll'     && <Rolls />}
+              {tab.id === 'notes'    && <Notes />}
+              {tab.id === 'training' && <Training />}
+            </div>
+          ))}
+        </ErrorBoundary>
       </div>
+
 
       {/* Bottom Nav - iOS 26 Liquid Glass Pill */}
       <div style={{
