@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { motion, AnimatePresence, useSpring, useMotionValue, useTransform, useVelocity } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue } from 'framer-motion'; // eslint-disable-line no-unused-vars
 
 const G = '#4ade80';
 const AMBER = '#f59e0b';
@@ -196,13 +196,6 @@ function CompBar({ label, skillKey, value, onChange }) {
   const mValue = useMotionValue(value);
   const isScrubbingRef = useRef(false);
   
-  // Spring physics for the knob - High-index optical feel
-  const springX = useSpring(mValue, { stiffness: 400, damping: 38, mass: 1 });
-  const velocity = useVelocity(springX);
-  
-  // Interaction Physics: High-elasticity warping
-  const scaleRefract = useTransform(velocity, [-3000, 0, 3000], [1.15, 1, 1.15]);
-  const skewRefract = useTransform(velocity, [-3000, 0, 3000], [-10, 0, 10]);
 
   useEffect(() => {
     mValue.set(value);
@@ -447,7 +440,7 @@ export default function Onboarding() {
     if (!freq) setFreq('2');
     if (!scFreq) setScFreq('2');
     if (!nickname) setNickname('Champion');
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- fill defaults once on mount
 
   // Auto-suggest workout days based on BJJ days
   useEffect(() => {
@@ -471,7 +464,7 @@ export default function Onboarding() {
     }
 
     setWorkoutDays(suggested.sort((a,b) => a-b));
-  }, [bjjDays, scFreq]);
+  }, [bjjDays, scFreq]); // eslint-disable-line react-hooks/exhaustive-deps -- only re-suggest when BJJ days or S&C count change
 
   const goNext = ()=>{ setAnimKey(k=>k+1); setStep(s=>s+1); };
   const goBack = ()=>{ setAnimKey(k=>k+1); setStep(s=>s-1); };

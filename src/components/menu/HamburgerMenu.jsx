@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
+import { LOG_TYPE } from '../../data/logTypes';
+import { readMatLogFile, planMatLogImport, MAX_IMPORT_BYTES } from '../../data/matlogImport';
 
 const G = 'var(--accent)';
 const DARK = 'var(--bg-total)';
@@ -156,7 +158,7 @@ const TERMS = [
 ];
 
 // ─── BJJ Terminology Screen ────────────────────────────────────────────────────
-function TerminologyScreen({ onBack }) {
+function TerminologyScreen() {
   const [q, setQ] = useState('');
   const filtered = q.trim()
     ? TERMS.filter(t =>
@@ -422,6 +424,159 @@ function SettingsScreen() {
   );
 }
 
+// ─── Import from Mat Log ───────────────────────────────────────────────────────
+function ImportScreen() {
+  const { trainingLog, notes, importEntries } = useApp();
+  const [raw, setRaw] = useState('');
+  const [plan, setPlan] = useState(null);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(null);
+  const [withLookalikes, setWithLookalikes] = useState(false);
+
+  const preview = (input, includeLookalikes = withLookalikes) => {
+    setError(''); setDone(null); setPlan(null);
+    try {
+      const entries = readMatLogFile(input);
+      setPlan(planMatLogImport(entries, trainingLog, notes, { includeLookalikes }));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(''); setDone(null); setPlan(null);
+    if (file.size > MAX_IMPORT_BYTES) {
+      setError("That file is too big to be a Mat Log export (over 5 MB).");
+      return;
+    }
+    try {
+      const content = await file.text();
+      setRaw(content);
+      preview(content);
+    } catch {
+      setError("Couldn't read that file. Try exporting it again, or paste its contents below.");
+    }
+  };
+
+  const toggleLookalikes = () => {
+    const next = !withLookalikes;
+    setWithLookalikes(next);
+    if (raw) preview(raw, next);
+  };
+
+  const runImport = () => {
+    if (!plan?.logs.length) return;
+    importEntries(plan);
+    setDone({ logs: plan.logs.length, journals: plan.journals.length });
+    setPlan(null);
+    setRaw('');
+  };
+
+  const describe = (e) => {
+    const t = LOG_TYPE[e.type]?.label || e.type;
+    const bits = [
+      e.activity && e.activity !== 'treadmill' ? e.activity : null,
+      e.minutes ? `${e.minutes} min` : null,
+      e.distanceMi ? `${e.distanceMi} mi` : null,
+      e.kcal ? `${e.kcal} kcal` : null,
+      e.rolls ? `${e.rolls} rolls` : null,
+    ].filter(Boolean).join(' · ');
+    return `${e.date} — ${t}${bits ? ' · ' + bits : ''}`;
+  };
+
+  return (
+    <div style={{ flex: 1, overflowY: 'auto', padding: '20px 20px 40px' }}>
+      <p style={{ fontSize: 13, color: 'var(--text-sec)', lineHeight: 1.5, marginTop: 0, marginBottom: 20, fontFamily: "'DM Sans', sans-serif" }}>
+        Bring your Mat Log sessions into the training log. Pick the export file or paste it below.
+        Entries you've already imported are skipped.
+      </p>
+
+      <Section label="Mat Log export">
+        <label style={{
+          display: 'block', textAlign: 'center', padding: 14, borderRadius: 12, marginBottom: 10,
+          border: '1px dashed var(--border)', color: 'var(--text-pri)', cursor: 'pointer',
+          fontFamily: "'DM Sans', sans-serif", fontSize: 14, fontWeight: 600,
+        }}>
+          📄 Choose file…
+          <input type="file" accept=".json,application/json,text/plain" onChange={onFile} style={{ display: 'none' }} />
+        </label>
+        <textarea
+          value={raw}
+          onChange={e => { setRaw(e.target.value); setPlan(null); setDone(null); setError(''); }}
+          placeholder="…or paste the export here"
+          rows={5}
+          style={{ ...fieldStyle, resize: 'vertical', fontFamily: 'ui-monospace, monospace', fontSize: 12 }}
+        />
+        {raw && !plan && (
+          <button onClick={() => preview(raw)} style={btnStyle(false)}>Check file</button>
+        )}
+      </Section>
+
+      {error && (
+        <div style={{ color: '#ef4444', fontSize: 13, marginBottom: 20, fontFamily: "'DM Sans', sans-serif" }}>{error}</div>
+      )}
+
+      {plan && (
+        <Section label="Ready to import">
+          <div style={{ fontSize: 13, color: 'var(--text-pri)', marginBottom: 10, fontFamily: "'DM Sans', sans-serif" }}>
+            {plan.logs.length} session{plan.logs.length === 1 ? '' : 's'}
+            {plan.journals.length ? `, ${plan.journals.length} journal note${plan.journals.length === 1 ? '' : 's'}` : ''}
+            {plan.duplicates ? ` · ${plan.duplicates} already imported` : ''}
+            {plan.repeats ? ` · ${plan.repeats} listed twice in the file` : ''}
+            {plan.skipped.length ? ` · ${plan.skipped.length} skipped` : ''}
+          </div>
+          {plan.lookalikes.length > 0 && (
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#f59e0b', padding: '6px 0 10px', cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", lineHeight: 1.4 }}>
+              <input type="checkbox" checked={withLookalikes} onChange={toggleLookalikes} style={{ marginTop: 2 }} />
+              <span>
+                {plan.lookalikes.length} session{plan.lookalikes.length === 1 ? ' looks' : 's look'} like {plan.lookalikes.length === 1 ? 'one' : 'ones'} you already logged by hand
+                ({plan.lookalikes.slice(0, 3).map(e => e.date).join(', ')}{plan.lookalikes.length > 3 ? '…' : ''}).
+                {withLookalikes ? ' Importing anyway.' : ' Tick to import anyway.'}
+              </span>
+            </label>
+          )}
+          {plan.logs.map(e => (
+            <div key={e.matlogId} style={{ fontSize: 12, color: 'var(--text-sec)', padding: '6px 0', borderBottom: '1px solid var(--border)', fontFamily: "'DM Sans', sans-serif" }}>
+              {LOG_TYPE[e.type]?.icon} {describe(e)}
+            </div>
+          ))}
+          {plan.skipped.slice(0, 20).map((s, i) => (
+            <div key={i} style={{ fontSize: 12, color: '#f59e0b', padding: '6px 0', fontFamily: "'DM Sans', sans-serif" }}>
+              Skipped {s.id || 'an entry'}: {s.reason}
+            </div>
+          ))}
+          {plan.skipped.length > 20 && (
+            <div style={{ fontSize: 12, color: '#f59e0b', padding: '6px 0', fontFamily: "'DM Sans', sans-serif" }}>
+              …and {plan.skipped.length - 20} more skipped
+            </div>
+          )}
+          <button onClick={runImport} disabled={!plan.logs.length} style={btnStyle(!!plan.logs.length)}>
+            {plan.logs.length ? `Import ${plan.logs.length}` : 'Nothing new to import'}
+          </button>
+        </Section>
+      )}
+
+      {done && (
+        <div style={{ color: '#22c55e', fontSize: 14, fontWeight: 600, fontFamily: "'DM Sans', sans-serif" }}>
+          ✓ Imported {done.logs} session{done.logs === 1 ? '' : 's'}
+          {done.journals ? ` and ${done.journals} journal note${done.journals === 1 ? '' : 's'}` : ''}.
+          They're in the Workout tab's training log.
+        </div>
+      )}
+    </div>
+  );
+}
+
+const btnStyle = (on) => ({
+  width: '100%', marginTop: 12, padding: 14, borderRadius: 14, border: 'none',
+  background: on ? '#22c55e' : 'var(--bg-card)', color: on ? '#000' : 'var(--text-sec)',
+  fontFamily: "'Barlow Condensed', sans-serif", fontSize: 17, fontWeight: 900, letterSpacing: 1,
+  cursor: on ? 'pointer' : 'default',
+});
+
 function Section({ label, children }) {
   return (
     <div style={{ marginBottom: 28 }}>
@@ -485,9 +640,18 @@ export default function HamburgerMenu() {
       sub: `${TERMS.length}+ terms with search`,
       action: () => setScreen('terminology'),
     },
+    {
+      id: 'import',
+      icon: '📥',
+      label: 'Import Mat Log',
+      sub: 'Bring old sessions into the training log',
+      action: () => setScreen('import'),
+    },
   ];
 
-  const screenTitle = screen === 'settings' ? 'Settings' : screen === 'terminology' ? 'BJJ Terminology' : '';
+  const screenTitle = screen === 'settings' ? 'Settings'
+    : screen === 'terminology' ? 'BJJ Terminology'
+    : screen === 'import' ? 'Import Mat Log' : '';
 
   const menu = (
     <>
@@ -602,6 +766,7 @@ export default function HamburgerMenu() {
 
           {screen === 'settings' && <SettingsScreen />}
           {screen === 'terminology' && <TerminologyScreen onBack={() => setScreen(null)} />}
+          {screen === 'import' && <ImportScreen />}
         </div>
       </div>
     </>
@@ -622,7 +787,7 @@ export default function HamburgerMenu() {
       >
         {[0, 1, 2].map(i => (
           <span key={i} style={{
-            display: 'block', width: 18,
+            display: 'block',
             height: i === 1 ? 1.5 : 1.5,
             borderRadius: 2,
             background: '#888',

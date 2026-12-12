@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import RollDetail from './RollDetail';
 
@@ -27,31 +28,44 @@ function parseYouTubeId(url) {
 
 // ── Camera Picker ─────────────────────────────────────────────────────────────
 function CameraPickerSheet({ onPick, onDismiss }) {
-  return (
-    <div style={{ position:'fixed', inset:0, background:'var(--overlay-bg)', zIndex:200, display:'flex', alignItems:'flex-end', maxWidth:430, margin:'0 auto' }}>
-      <div style={{ width:'100%', background:'var(--bg-card)', borderRadius:'20px 20px 0 0', padding:'24px 20px 40px', border:'1px solid var(--border)', borderBottom:'none', animation:'fadeUp 0.25s ease both' }}>
-        <div style={{ fontSize:10, letterSpacing:3, textTransform:'uppercase', color:G, fontWeight:700, marginBottom:6 }}>Start Recording</div>
-        <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:26, color:'var(--text-pri)', letterSpacing:1, marginBottom:20 }}>CHOOSE CAMERA</div>
+  return createPortal(
+    <div style={{ 
+      position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', backdropFilter:'blur(10px)',
+      zIndex:1000, display:'flex', alignItems:'center', justifyContent:'center', padding:20
+    }}>
+      <div className="overlay-enter" style={{ 
+        width:'100%', maxWidth:400, background:'var(--bg-card)', borderRadius:28, 
+        padding:'30px 24px 34px', border:'1px solid var(--border)', 
+        animation:'fadeUp 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28) both',
+        boxShadow:'0 20px 50px rgba(0,0,0,0.5)',
+        display: 'flex', flexDirection: 'column'
+      }}>
+        <div style={{ textAlign:'center', marginBottom:20 }}>
+          <div style={{ fontSize:10, letterSpacing:3, textTransform:'uppercase', color:G, fontWeight:700, marginBottom:8 }}>START RECORDING</div>
+          <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:28, color:'var(--text-pri)', letterSpacing:1 }}>CHOOSE CAMERA</div>
+        </div>
+
         {/* Option cards */}
         {[
           { label:'Rear Camera',  sub:'Best for filming your rolls',      icon:'📷', facing:'environment' },
           { label:'Front Camera', sub:'Selfie cam — good for solo drill', icon:'🤳', facing:'user' },
         ].map(opt => (
-          <div key={opt.facing} onClick={() => onPick(opt.facing)} style={{ background:'var(--bg-total)', border:'1px solid var(--border)', borderRadius:12, padding:'16px 18px', marginBottom:10, cursor:'pointer', display:'flex', alignItems:'center', gap:14, transition:'border-color 0.18s' }}
+          <div key={opt.facing} onClick={() => onPick(opt.facing)} style={{ background:'var(--bg-total)', border:'1px solid var(--border)', borderRadius:16, padding:'18px', marginBottom:12, cursor:'pointer', display:'flex', alignItems:'center', gap:16, transition:'all 0.2s' }}
             onMouseEnter={e => e.currentTarget.style.borderColor = G}
             onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
           >
-            <span style={{ fontSize:28 }}>{opt.icon}</span>
+            <span style={{ fontSize:32 }}>{opt.icon}</span>
             <div>
               <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:800, fontSize:18, color:'var(--text-pri)', letterSpacing:0.5 }}>{opt.label}</div>
               <div style={{ fontSize:12, color:'var(--text-sec)', marginTop:2, opacity:0.6 }}>{opt.sub}</div>
             </div>
-            <span style={{ marginLeft:'auto', color:'var(--border)', fontSize:18 }}>›</span>
           </div>
         ))}
-        <button onClick={onDismiss} style={{ width:'100%', background:'transparent', border:'1px solid var(--border)', color:'var(--text-sec)', padding:12, borderRadius:10, fontSize:13, fontWeight:700, cursor:'pointer', marginTop:4 }}>Cancel</button>
+        
+        <button onClick={onDismiss} style={{ width:'100%', background:'none', border:'none', color:'var(--text-sec)', padding:10, fontSize:13, fontWeight:700, cursor:'pointer', opacity:0.6, marginTop:8 }}>Cancel</button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -66,25 +80,37 @@ function YouTubeLinkSheet({ onConfirm, onDismiss }) {
     onConfirm(id);
   };
 
-  return (
-    <div style={{ position:'fixed', inset:0, background:'var(--overlay-bg)', zIndex:200, display:'flex', alignItems:'flex-end', maxWidth:430, margin:'0 auto' }}>
-      <div style={{ width:'100%', background:'var(--bg-card)', borderRadius:'20px 20px 0 0', padding:'24px 20px 40px', border:'1px solid var(--border)', borderBottom:'none', animation:'fadeUp 0.25s ease both' }}>
-        <div style={{ fontSize:10, letterSpacing:3, textTransform:'uppercase', color:BLUE, fontWeight:700, marginBottom:6 }}>YouTube</div>
-        <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:26, color:'var(--text-pri)', letterSpacing:1, marginBottom:6 }}>PASTE VIDEO LINK</div>
-        <div style={{ fontSize:13, color:'var(--text-sec)', marginBottom:20, lineHeight:1.5, opacity:0.7 }}>Paste a link to your YouTube roll and we'll embed it in the session for review.</div>
+  return createPortal(
+    <div style={{ 
+      position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', backdropFilter:'blur(10px)',
+      zIndex:1000, display:'flex', alignItems:'center', justifyContent:'center', padding:20
+    }}>
+      <div className="overlay-enter" style={{ 
+        width:'100%', maxWidth:400, background:'var(--bg-card)', borderRadius:28, 
+        padding:'30px 24px 34px', border:'1px solid var(--border)', 
+        animation:'fadeUp 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28) both',
+        boxShadow:'0 20px 50px rgba(0,0,0,0.5)',
+        display: 'flex', flexDirection: 'column'
+      }}>
+        <div style={{ textAlign:'center', marginBottom:20 }}>
+          <div style={{ fontSize:10, letterSpacing:3, textTransform:'uppercase', color:BLUE, fontWeight:700, marginBottom:8 }}>YOUTUBE</div>
+          <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:28, color:'var(--text-pri)', letterSpacing:1 }}>PASTE VIDEO LINK</div>
+        </div>
+
         <input
           autoFocus value={url}
           onChange={e => { setUrl(e.target.value); setErr(''); }}
           placeholder="https://youtube.com/watch?v=..."
-          style={{ width:'100%', background:'var(--bg-total)', border:`1px solid ${err ? RED : 'var(--border)'}`, borderRadius:10, padding:'13px 14px', color:'var(--text-pri)', fontFamily:"'Space Grotesk',sans-serif", fontSize:14, outline:'none', boxSizing:'border-box', transition:'border-color 0.18s', marginBottom: err ? 8 : 16 }}
+          style={{ width:'100%', background:'var(--bg-total)', border:`1px solid ${err ? RED : 'var(--border)'}`, borderRadius:16, padding:'16px', color:'var(--text-pri)', fontFamily:"'Space Grotesk',sans-serif", fontSize:14, outline:'none', boxSizing:'border-box', transition:'all 0.18s', marginBottom:8 }}
           onFocus={e => e.target.style.borderColor = BLUE}
-          onBlur={e  => e.target.style.borderColor = err ? RED : 'var(--border)'}
         />
-        {err && <div style={{ fontSize:12, color:RED, marginBottom:14 }}>{err}</div>}
-        <button onClick={handleConfirm} style={{ width:'100%', background:BLUE, color:'#fff', border:'none', padding:14, borderRadius:10, fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:18, letterSpacing:2, cursor:'pointer', marginBottom:10 }}>USE THIS VIDEO →</button>
-        <button onClick={onDismiss} style={{ width:'100%', background:'transparent', border:'1px solid var(--border)', color:'var(--text-sec)', padding:12, borderRadius:10, fontSize:13, fontWeight:700, cursor:'pointer' }}>Cancel</button>
+        {err && <div style={{ fontSize:11, color:RED, marginBottom:16, paddingLeft:4 }}>{err}</div>}
+        
+        <button onClick={handleConfirm} style={{ width:'100%', background:BLUE, color:'#fff', border:'none', padding:16, borderRadius:16, fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:18, letterSpacing:2, cursor:'pointer', marginBottom:12, boxShadow:`0 8px 24px ${BLUE}44` }}>USE THIS VIDEO</button>
+        <button onClick={onDismiss} style={{ width:'100%', background:'none', border:'none', color:'var(--text-sec)', padding:8, fontSize:13, fontWeight:700, cursor:'pointer', opacity:0.6 }}>Cancel</button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -184,20 +210,35 @@ Generate 3–5 missed moves and 7–10 timeline entries. Use real BJJ terminolog
   const lbl = { fontSize:10, letterSpacing:2, textTransform:'uppercase', color:'var(--text-sec)', opacity:0.6, marginBottom:8, fontWeight:700 };
 
   return (
-    <div style={{ position:'fixed', inset:0, background:'var(--overlay-bg)', zIndex:100, display:'flex', alignItems:'flex-end', maxWidth:430, margin:'0 auto' }}>
-      <div style={{ width:'100%', background:'var(--bg-card)', borderRadius:'20px 20px 0 0', padding:'24px 20px 40px', border:'1px solid var(--border)', borderBottom:'none', animation:'fadeUp 0.3s ease both', maxHeight:'92vh', overflowY:'auto' }}>
+    <div style={{ 
+      position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', backdropFilter:'blur(10px)',
+      zIndex:1000, display:'flex', alignItems:'center', justifyContent:'center', padding:20
+    }}>
+      <div className="overlay-enter" style={{ 
+        width:'100%', maxWidth:400, background:'var(--bg-card)', borderRadius:28, 
+        padding:'30px 24px 34px', border:'1px solid var(--border)', 
+        animation:'fadeUp 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28) both', 
+        maxHeight:'90vh', overflowY:'auto', boxShadow:'0 20px 50px rgba(0,0,0,0.5)',
+        display: 'flex', flexDirection: 'column'
+      }}>
 
         {/* Header */}
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:20 }}>
-          <div>
-            <div style={{ fontSize:10, letterSpacing:3, textTransform:'uppercase', color:G, fontWeight:700, marginBottom:4 }}>
-              {mediaSource?.type === 'youtube' ? 'YouTube Linked' : mediaSource?.type === 'blob' && duration === 0 ? 'Video Imported' : 'Session Complete'}
-            </div>
-            <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:28, color:'var(--text-pri)', letterSpacing:1 }}>AI ROLL ANALYSIS</div>
+        <div style={{ textAlign:'center', marginBottom:24 }}>
+          <div style={{ fontSize:10, letterSpacing:3, textTransform:'uppercase', color:G, fontWeight:700, marginBottom:8 }}>
+            {mediaSource?.type === 'youtube' ? 'YouTube Linked' : 'Session Ready'}
           </div>
-          <div style={{ background:'var(--bg-total)', border:`1px solid ${G}`, borderRadius:8, padding:'8px 12px', textAlign:'center' }}>
-            <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:20, color:G }}>{durationLabel}</div>
-            <div style={{ fontSize:9, letterSpacing:2, textTransform:'uppercase', color:'var(--text-sec)', opacity:0.6, fontWeight:700 }}>{rounds} round{rounds !== 1 ? 's' : ''}</div>
+          <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:32, color:'var(--text-pri)', letterSpacing:1, lineHeight:1 }}>AI ROLL ANALYSIS</div>
+        </div>
+
+        {/* Info Strip */}
+        <div style={{ display:'flex', gap:12, marginBottom:20 }}>
+          <div style={{ flex:1, background:'var(--bg-total)', border:'1px solid var(--border)', borderRadius:16, padding:'12px', textAlign:'center' }}>
+            <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:22, color:G }}>{durationLabel}</div>
+            <div style={{ fontSize:9, letterSpacing:2, textTransform:'uppercase', color:'var(--text-sec)', opacity:0.6, fontWeight:700 }}>DURATION</div>
+          </div>
+          <div style={{ flex:1, background:'var(--bg-total)', border:'1px solid var(--border)', borderRadius:16, padding:'12px', textAlign:'center' }}>
+            <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:22, color:G }}>{rounds}</div>
+            <div style={{ fontSize:9, letterSpacing:2, textTransform:'uppercase', color:'var(--text-sec)', opacity:0.6, fontWeight:700 }}>ROUNDS</div>
           </div>
         </div>
 
@@ -252,13 +293,22 @@ Generate 3–5 missed moves and 7–10 timeline entries. Use real BJJ terminolog
           <div style={{ background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.2)', borderRadius:8, padding:'10px 14px', marginBottom:14, fontSize:13, color:RED }}>{error}</div>
         )}
 
-        <button onClick={analyze} disabled={loading} style={{ width:'100%', background:loading ? '#1A1C20' : G, color:loading ? '#444' : '#000', border:'none', padding:14, borderRadius:10, fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:20, letterSpacing:2, cursor:loading ? 'not-allowed' : 'pointer', transition:'all 0.18s', marginBottom:10, display:'flex', alignItems:'center', justifyContent:'center', gap:10 }}>
+        <button onClick={analyze} disabled={loading} style={{ 
+          width:'100%', background:loading ? '#1A1C20' : G, color:loading ? '#444' : '#000', 
+          border:'none', padding:18, borderRadius:16, 
+          fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:20, 
+          letterSpacing:2, cursor:loading ? 'not-allowed' : 'pointer', 
+          transition:'all 0.18s', marginBottom:12, 
+          display:'flex', alignItems:'center', justifyContent:'center', gap:10,
+          boxShadow: loading ? 'none' : `0 8px 24px ${G}44`
+        }}>
           {loading ? (
-            <><span style={{ width:16, height:16, border:'2px solid #333', borderTopColor:G, borderRadius:'50%', animation:'spin 0.7s linear infinite', display:'inline-block' }} />ANALYZING WITH AI...</>
-          ) : '⚡ ANALYZE SESSION'}
+            <><span style={{ width:16, height:16, border:'2px solid #333', borderTopColor:G, borderRadius:'50%', animation:'spin 0.7s linear infinite', display:'inline-block' }} />ANALYZING...</>
+          ) : '⚡ START ANALYSIS'}
         </button>
 
-        <button onClick={onDismiss} style={{ width:'100%', background:'transparent', border:'1px solid var(--border)', color:'var(--text-sec)', padding:12, borderRadius:10, fontSize:13, fontWeight:700, cursor:'pointer' }}>Discard</button>
+        <button onClick={onDismiss} style={{ width:'100%', background:'none', border:'none', color:'var(--text-sec)', padding:8, fontSize:13, fontWeight:700, cursor:'pointer', opacity:0.6 }}>Discard Session</button>
+        <div style={{ height: 10, flexShrink: 0 }} />
       </div>
     </div>
   );
@@ -284,7 +334,10 @@ export default function Rolls() {
   const viewfinderRef = useRef(null);
   const fileInputRef  = useRef(null);
 
-  useEffect(() => () => { clearInterval(timerRef.current); stopStream(); }, []);
+  useEffect(() => () => {
+    clearInterval(timerRef.current);
+    streamRef.current?.getTracks().forEach(t => t.stop());
+  }, []);
 
   useEffect(() => {
     if (phase === 'recording' && viewfinderRef.current && streamRef.current) {
@@ -312,7 +365,7 @@ export default function Rolls() {
       setPhase('recording');
       setRecSeconds(0);
       timerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
-    } catch (err) {
+    } catch {
       setCamError('Camera access denied — check your browser permissions.');
       setPhase('idle');
     }
@@ -369,26 +422,58 @@ export default function Rolls() {
           </div>
           <div style={{ position: 'relative' }}>
             <button 
-              onClick={() => setShowMenu(!showMenu)} 
+              onClick={() => setShowMenu(true)} 
               style={{ width:44, height:44, borderRadius:'50%', background:G, border:'none', color:'#000', fontSize:28, fontFamily:'sans-serif', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', boxShadow:`0 4px 12px ${G}44`, transition:'transform 0.2s', paddingBottom: 2 }}
               onMouseDown={e => e.currentTarget.style.transform='scale(0.95)'}
               onMouseUp={e => e.currentTarget.style.transform='scale(1)'}
             >+</button>
-            {showMenu && (
-              <>
-                <div style={{ position:'fixed', inset:0, zIndex:9 }} onClick={() => setShowMenu(false)} />
-                <div style={{ position:'absolute', top:52, right:0, width:190, background:'var(--bg-card)', border:`1px solid ${G}44`, borderRadius:14, padding:6, zIndex:10, boxShadow:`0 8px 24px rgba(0,0,0,0.8)`, animation: 'fadeUp 0.15s ease both' }}>
-                  <div onClick={() => { setPhase('picking'); setShowMenu(false); }} style={{ padding:'12px 14px', fontSize:14, fontWeight:700, cursor:'pointer', display:'flex', alignItems:'center', gap:12, transition:'all 0.2s', borderRadius:10, color:'var(--text-pri)' }} onMouseEnter={e => { e.currentTarget.style.background='var(--glass-bg)'; e.currentTarget.style.transform='translateX(4px)'; }} onMouseLeave={e => { e.currentTarget.style.background='transparent'; e.currentTarget.style.transform='translateX(0)'; }}>
-                    <span style={{ color:G, fontSize:18 }}>⏺</span> Record Session
+            
+            {showMenu && createPortal(
+              <div style={{ 
+                position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', backdropFilter:'blur(10px)',
+                zIndex:1000, display:'flex', alignItems:'center', justifyContent:'center', padding:20
+              }}>
+                <div className="overlay-enter" style={{ 
+                  width:'100%', maxWidth:320, background:'var(--bg-card)', borderRadius:28, 
+                  padding:'24px', border:'1px solid var(--border)', 
+                  animation:'fadeUp 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28) both',
+                  boxShadow:'0 20px 50px rgba(0,0,0,0.5)'
+                }}>
+                  <div style={{ textAlign:'center', marginBottom:20 }}>
+                    <div style={{ fontSize:10, letterSpacing:3, textTransform:'uppercase', color:G, fontWeight:700, marginBottom:8 }}>NEW SESSION</div>
+                    <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:22, color:'var(--text-pri)', letterSpacing:1 }}>START RECORDING</div>
                   </div>
-                  <div onClick={() => { fileInputRef.current.click(); setShowMenu(false); }} style={{ padding:'12px 14px', fontSize:14, fontWeight:700, cursor:'pointer', display:'flex', alignItems:'center', gap:12, transition:'all 0.2s', borderRadius:10, color:'var(--text-pri)' }} onMouseEnter={e => { e.currentTarget.style.background='var(--glass-bg)'; e.currentTarget.style.transform='translateX(4px)'; }} onMouseLeave={e => { e.currentTarget.style.background='transparent'; e.currentTarget.style.transform='translateX(0)'; }}>
-                    <span style={{ color:AMBER, fontSize:18 }}>📂</span> Import Video
+
+                  <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+                    <div onClick={() => { setPhase('picking'); setShowMenu(false); }} style={{ padding:'16px', background:'var(--bg-total)', border:'1px solid var(--border)', borderRadius:16, cursor:'pointer', display:'flex', alignItems:'center', gap:14, transition:'all 0.2s' }}
+                      onMouseEnter={e => e.currentTarget.style.borderColor = G}
+                      onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
+                    >
+                      <span style={{ fontSize:22 }}>⏺</span>
+                      <span style={{ fontWeight:700, color:'var(--text-pri)', fontSize:15 }}>Record Live Roll</span>
+                    </div>
+
+                    <div onClick={() => { fileInputRef.current.click(); setShowMenu(false); }} style={{ padding:'16px', background:'var(--bg-total)', border:'1px solid var(--border)', borderRadius:16, cursor:'pointer', display:'flex', alignItems:'center', gap:14, transition:'all 0.2s' }}
+                      onMouseEnter={e => e.currentTarget.style.borderColor = AMBER}
+                      onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
+                    >
+                      <span style={{ fontSize:22 }}>📂</span>
+                      <span style={{ fontWeight:700, color:'var(--text-pri)', fontSize:15 }}>Import Video</span>
+                    </div>
+
+                    <div onClick={() => { setPhase('youtube'); setShowMenu(false); }} style={{ padding:'16px', background:'var(--bg-total)', border:'1px solid var(--border)', borderRadius:16, cursor:'pointer', display:'flex', alignItems:'center', gap:14, transition:'all 0.2s' }}
+                      onMouseEnter={e => e.currentTarget.style.borderColor = BLUE}
+                      onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
+                    >
+                      <span style={{ fontSize:22 }}>▶</span>
+                      <span style={{ fontWeight:700, color:'var(--text-pri)', fontSize:15 }}>YouTube Link</span>
+                    </div>
                   </div>
-                  <div onClick={() => { setPhase('youtube'); setShowMenu(false); }} style={{ padding:'12px 14px', fontSize:14, fontWeight:700, cursor:'pointer', display:'flex', alignItems:'center', gap:12, transition:'all 0.2s', borderRadius:10, color:'var(--text-pri)' }} onMouseEnter={e => { e.currentTarget.style.background='var(--glass-bg)'; e.currentTarget.style.transform='translateX(4px)'; }} onMouseLeave={e => { e.currentTarget.style.background='transparent'; e.currentTarget.style.transform='translateX(0)'; }}>
-                    <span style={{ color:BLUE, fontSize:18 }}>▶</span> YouTube Link
-                  </div>
+
+                  <button onClick={() => setShowMenu(false)} style={{ width:'100%', background:'none', border:'none', color:'var(--text-sec)', padding:12, fontSize:13, fontWeight:700, cursor:'pointer', opacity:0.6, marginTop:12 }}>Cancel</button>
                 </div>
-              </>
+              </div>,
+              document.body
             )}
           </div>
         </div>
@@ -429,29 +514,56 @@ export default function Rolls() {
 
         {/* Idle state moved to dropdown */}
 
-        {/* ── RECORDING: live viewfinder ── */}
-        {phase === 'recording' && (
-          <div style={{ marginTop:8, border:`1px solid ${G}`, borderRadius:12, overflow:'hidden', background:'#080808' }}>
-            <div style={{ position:'relative', aspectRatio:'16/9', background:'#080808' }}>
-              <video ref={viewfinderRef} autoPlay muted playsInline style={{ width:'100%', height:'100%', objectFit:'cover', display:'block' }} />
-              <div style={{ position:'absolute', top:10, left:10, display:'flex', alignItems:'center', gap:6, background:'rgba(0,0,0,0.7)', borderRadius:6, padding:'4px 10px' }}>
-                <span style={{ width:8, height:8, borderRadius:'50%', background:RED, display:'inline-block', animation:'pulse 1s ease infinite' }} />
-                <span style={{ fontSize:11, letterSpacing:2, textTransform:'uppercase', color: 'var(--text-pri)', fontWeight:700 }}>REC</span>
+        {/* ── RECORDING: immersive viewfinder ── */}
+        {phase === 'recording' && createPortal(
+          <div className="overlay-enter" style={{ 
+            position:'fixed', inset:0, background:'#000', zIndex:10000, 
+            display:'flex', flexDirection:'column', maxWidth:430, margin:'0 auto' 
+          }}>
+            <div style={{ position:'relative', flex:1, overflow:'hidden', display:'flex', alignItems:'center', justifyContent:'center' }}>
+              <video ref={viewfinderRef} autoPlay muted playsInline style={{ width:'100%', height:'100%', objectFit:'cover', position:'absolute', inset:0 }} />
+              
+              {/* Centered Top Indicators */}
+              <div style={{ position:'absolute', top:60, left:0, right:0, display:'flex', flexDirection:'column', alignItems:'center', gap:8, zIndex:10 }}>
+                <div style={{ display:'flex', alignItems:'center', gap:6, background:'rgba(255,0,0,0.2)', backdropFilter:'blur(10px)', border:'1px solid rgba(255,0,0,0.3)', borderRadius:50, padding:'6px 14px' }}>
+                  <span style={{ width:8, height:8, borderRadius:'50%', background:RED, display:'inline-block', animation:'pulse 1s ease infinite' }} />
+                  <span style={{ fontSize:10, letterSpacing:3, textTransform:'uppercase', color: '#fff', fontWeight:800 }}>RECORDING</span>
+                </div>
+                <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:52, color:G, letterSpacing:4, textShadow:'0 4px 20px rgba(0,0,0,0.5)' }}>{fmt(recSeconds)}</div>
               </div>
-              <div style={{ position:'absolute', top:10, right:10, background:'rgba(0,0,0,0.7)', borderRadius:6, padding:'4px 10px', fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:20, color:G, letterSpacing:2 }}>{fmt(recSeconds)}</div>
-            </div>
-            <div style={{ padding:'14px 16px 16px', background:'#080808' }}>
-              <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:16, marginBottom:14 }}>
-                <div style={{ fontSize:11, letterSpacing:2, textTransform:'uppercase', color:'#444', fontWeight:700 }}>Rounds</div>
-                <div style={{ display:'flex', alignItems:'center', gap:12 }}>
-                  <button onClick={() => setRounds(r => Math.max(1, r - 1))} style={{ width:32, height:32, borderRadius:'50%', background:'#111', border:'1px solid #2A2D32', color:'#fff', fontSize:18, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>−</button>
-                  <span style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:28, color: 'var(--text-pri)', minWidth:24, textAlign:'center' }}>{rounds}</span>
-                  <button onClick={() => setRounds(r => r + 1)} style={{ width:32, height:32, borderRadius:'50%', background:'#111', border:'1px solid #2A2D32', color:'#fff', fontSize:18, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>+</button>
+
+              {/* Centered Rounds Overlay (More 'Game' like) */}
+              <div style={{ position:'absolute', bottom:160, left:0, right:0, display:'flex', flexDirection:'column', alignItems:'center', gap:10, zIndex:10 }}>
+                <div style={{ fontSize:10, letterSpacing:3, textTransform:'uppercase', color:'rgba(255,255,255,0.6)', fontWeight:800 }}>SESSION ROUNDS</div>
+                <div style={{ display:'flex', alignItems:'center', gap:24, background:'rgba(255,255,255,0.05)', backdropFilter:'blur(20px)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:100, padding:'8px 12px' }}>
+                  <button onClick={() => setRounds(r => Math.max(1, r - 1))} style={{ width:44, height:44, borderRadius:'50%', background:'rgba(255,255,255,0.1)', border:'none', color:'#fff', fontSize:24, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.2s' }}>−</button>
+                  <span style={{ fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:40, color:'#fff', minWidth:40, textAlign:'center' }}>{rounds}</span>
+                  <button onClick={() => setRounds(r => r + 1)} style={{ width:44, height:44, borderRadius:'50%', background:'rgba(255,255,255,0.1)', border:'none', color:'#fff', fontSize:24, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.2s' }}>+</button>
                 </div>
               </div>
-              <button onClick={stopRecording} style={{ width:'100%', background:RED, color:'#fff', border:'none', borderRadius:10, padding:14, fontFamily:"'Barlow Condensed',sans-serif", fontWeight:900, fontSize:18, letterSpacing:2, cursor:'pointer' }}>⏹ STOP & ANALYZE</button>
             </div>
-          </div>
+
+            {/* Bottom Interaction Area */}
+            <div style={{ padding:'30px 20px 60px', background:'linear-gradient(to top, #000, transparent)', position:'absolute', bottom:0, left:0, right:0, display:'flex', justifyContent:'center', zIndex:20 }}>
+              <button 
+                onClick={stopRecording} 
+                className="liquid-glass"
+                style={{ 
+                  width:80, height:80, borderRadius:'50%', background:RED, border:`6px solid rgba(255,255,255,0.2)`, 
+                  boxShadow:`0 0 30px ${RED}66`, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center',
+                  transition:'all 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28)'
+                }}
+                onMouseDown={e => e.currentTarget.style.transform = 'scale(0.85)'}
+                onMouseUp={e => e.currentTarget.style.transform = 'scale(1)'}
+              >
+                <div style={{ width:24, height:24, background:'#fff', borderRadius:4 }} />
+              </button>
+            </div>
+
+            {/* Cancel Button */}
+            <button onClick={() => { stopStream(); setPhase('idle'); }} style={{ position:'absolute', top:56, right:20, background:'rgba(255,255,255,0.1)', border:'none', borderRadius:'50%', width:36, height:36, color:'#fff', fontWeight:900, fontSize:16, cursor:'pointer', zIndex:30 }}>×</button>
+          </div>,
+          document.body
         )}
       </div>
 

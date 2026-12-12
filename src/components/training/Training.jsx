@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import { weekPlan, bjjDayTips } from '../../data/weekPlan';
 import Calendar from './Calendar';
+import LogCard from './LogCard';
+import { BJJ_TYPES, dateKey } from '../../data/logTypes';
 
 const G     = '#0BF571';
 const AMBER = '#F0A020';
@@ -69,6 +71,21 @@ const INSTRUCTIONS_MAP = {
   'Goblet Squat': 'Hold the weight against your chest. Drop your hips between your knees and keep your heels planted firmly on the floor.',
   'Push-Ups': 'Keep your elbows at a 45-degree angle from your body. Lower until your chest nearly touches the floor and push back up.',
   'Plank w/ Hip Tap': 'Maintain a rock-solid plank. Avoid minimal hip rotation as you lift each hand to tap the opposite hip.'
+};
+
+const WARMUP_INSTRUCTIONS = {
+  'Hip Escape Drill': 'The shrimp is the most fundamental BJJ movement. Drive off your posted foot, shoot your hips back, and create space. Essential for guard recovery.',
+  'Shrimp to base': 'Shrimp back, then use your bottom arm to sit up and pull your bottom leg through to a strong base. Great for getting back to your feet.',
+  'Sprawl practice': 'Drop your hips heavy to the mat while throwing your legs back. Keep your chest up and head looking forward. Essential takedown defense.',
+  'Thoracic rotation': 'On all fours, reach one arm under your chest, then rotate up toward the ceiling. Opens up the upper back for better posture and framing.',
+  '90/90 hip stretch': 'Sit with legs at 90-degree angles. Rotate your torso over the front leg. Increases hip internal and external rotation for guard retention.',
+  'Neck rolls': 'Slow, controlled circles to warm up the cervical spine. Reduces the risk of injury when being stacked or snapped down.',
+  'Burgener warm-up': 'A 10-minute dynamic routine focused on snatch and clean technique. Use a PVC pipe or light bar to prime your CNS.',
+  'Jump rope': 'Maintains light footwork and builds cardiovascular endurance. Try to mix in high knees or double-unders to spike intensity.',
+  'Hip mobility flow': 'A series of movements (Combat Base, Tripod, Spiders) designed to open the hip capsules and prep the groin for guard play.',
+  'Shadow wrestling': 'Imagine an opponent taking shots and framing away. Move your feet, sprawl on command, and maintain an active wrestler stance.',
+  'Cossack squat': 'Deep lateral lunges that improve ankle mobility and groin flexibility. Essential for maintaining an active base while passing.',
+  'Partner drilling warm-up': 'Slow, flow-drilling of basic positions with a partner. Focus on smooth transitions and identifying gaps in your control.'
 };
 
 function DemoModal({ exercise, onClose }) {
@@ -327,49 +344,130 @@ function SetTracker({ exercise, dayIdx, exIdx, exerciseDone, toggleExercise, get
 
 
 
+function BJJDayHabit({ label, isDone, toggle }) {
+  return (
+    <div 
+      onClick={toggle}
+      style={{
+        display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 14px',
+        background: isDone ? G+'11' : 'var(--bg-total)',
+        border: `1px solid ${isDone ? G : 'var(--border)'}`,
+        borderRadius: 12, cursor: 'pointer', transition: 'all 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28)',
+        marginBottom: 8, transform: isDone ? 'scale(1)' : 'scale(1)',
+        opacity: isDone ? 1 : 0.8
+      }}
+    >
+      <div style={{
+        width: 22, height: 22, borderRadius: '50%', 
+        background: isDone ? G : 'transparent',
+        border: `2px solid ${isDone ? G : 'var(--border)'}`,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: 12, color: '#000', fontWeight: 900, transition: 'all 0.25s',
+        flexShrink: 0, marginTop: 2
+      }}>
+        {isDone ? '✓' : ''}
+      </div>
+      <div style={{
+        fontSize: 14, fontWeight: 600, color: isDone ? 'var(--text-pri)' : 'var(--text-sec)',
+        textDecoration: isDone ? 'line-through' : 'none', opacity: isDone ? 0.6 : 1, transition: 'all 0.2s',
+        lineHeight: 1.4
+      }}>
+        {label}
+      </div>
+    </div>
+  );
+}
+
 function BJJDayContent({ dayIdx }) {
+  const { bjjHabitsDone, toggleBjjHabit } = useApp();
   const tips = bjjDayTips[dayIdx] || bjjDayTips[0];
+  const [expandedWarmup, setExpandedWarmup] = useState(null);
+
+  const isHabitDone = (habitId) => bjjHabitsDone[`${dayIdx}-${habitId}`];
+
   return (
     <div>
       {/* Pre-class warmup */}
-      <div className="liquid-glass" style={{borderTop:`3px solid ${G}`, borderRadius:16, padding:'20px', marginBottom:12}}>
-        <div style={{fontSize:10,letterSpacing:2,textTransform:'uppercase',color:G,marginBottom:12,fontWeight:800}}>🥋 PRE-CLASS WARMUP</div>
-        {tips.warmup.map((item,i)=>(
-          <div key={i} style={{display:'flex',alignItems:'flex-start',gap:12,marginBottom:10}}>
-            <div style={{width:22,height:22,borderRadius:'50%',background:G+'22',border:`1px solid ${G}44`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,color:G,fontWeight:900,flexShrink:0,marginTop:2}}>{i+1}</div>
-            <div style={{fontSize:14,color:'var(--text-pri)',fontWeight:500,lineHeight:1.4}}>{item}</div>
-          </div>
+      <div className="liquid-glass" style={{borderTop:`3px solid ${G}`, borderRadius:20, padding:'24px 20px', marginBottom:16}}>
+        <div style={{fontSize:10,letterSpacing:3,textTransform:'uppercase',color:G,marginBottom:18,fontWeight:900, opacity: 0.9}}>🥋 PRE-CLASS WARMUP</div>
+        
+        {tips.warmup.map((item,i)=>{
+          const drillName = item.split('—')[0].trim();
+          const isExpanded = expandedWarmup === i;
+          const detail = WARMUP_INSTRUCTIONS[drillName];
+
+          return (
+            <div key={i} style={{marginBottom: 10, borderRadius: 12, background: isExpanded ? 'rgba(255,255,255,0.03)' : 'transparent', transition: 'all 0.2s'}}>
+              <div 
+                onClick={() => setExpandedWarmup(isExpanded ? null : i)}
+                style={{display:'flex',alignItems:'flex-start',gap:14, padding: isExpanded ? '12px 14px 8px' : '4px 0', cursor: 'pointer'}}
+              >
+                <div style={{width:24,height:24,borderRadius:'50%',background:isExpanded ? G : G+'22',border:`1px solid ${G}44`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,color:isExpanded ? '#000' : G,fontWeight:900,flexShrink:0, transition: 'all 0.2s'}}>{i+1}</div>
+                <div style={{flex: 1}}>
+                  <div style={{fontSize:15,color:'var(--text-pri)',fontWeight:600,lineHeight:1.4}}>{item}</div>
+                  {detail && !isExpanded && (
+                    <div style={{fontSize: 10, color: G, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1, marginTop: 4, opacity: 0.7}}>Show Details +</div>
+                  )}
+                </div>
+              </div>
+              
+              {isExpanded && detail && (
+                <div style={{padding: '0 14px 14px 52px', animation: 'fadeDown 0.25s ease both'}}>
+                  <div style={{fontSize: 13, color: 'var(--text-sec)', lineHeight: 1.6, fontWeight: 500, opacity: 0.9, position: 'relative'}}>
+                    <div style={{position: 'absolute', left: -14, top: 0, bottom: 0, width: 2, background: G, opacity: 0.3, borderRadius: 1}} />
+                    {detail}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Hydration Section */}
+      <div style={{marginBottom: 16}}>
+        <div style={{fontSize:10,letterSpacing:3,textTransform:'uppercase',color:'#3b82f6',marginBottom:12,fontWeight:900, opacity: 0.9, marginLeft: 4}}>💧 Hydration Plan</div>
+        <BJJDayHabit 
+          id="hydration" 
+          label={tips.hydration}
+          isDone={isHabitDone('hydration')} 
+          toggle={() => toggleBjjHabit(dayIdx, 'hydration')} 
+        />
+      </div>
+
+      {/* Recovery Section */}
+      <div style={{marginBottom: 16}}>
+        <div style={{fontSize:10,letterSpacing:3,textTransform:'uppercase',color:AMBER,marginBottom:12,fontWeight:900, opacity: 0.9, marginLeft: 4}}>⚡ Recovery Routine</div>
+        {tips.recovery.map((item, i) => (
+          <BJJDayHabit 
+            key={i}
+            id={`recovery-${i}`}
+            label={item}
+            isDone={isHabitDone(`recovery-${i}`)}
+            toggle={() => toggleBjjHabit(dayIdx, `recovery-${i}`)}
+          />
         ))}
       </div>
 
-      {/* Hydration */}
-      <div style={{background:'#111',border:'1px solid #1f1f1f',borderTop:'3px solid #3b82f6',borderRadius:12,padding:'14px 16px',marginBottom:10}}>
-        <div style={{fontSize:10,letterSpacing:2,textTransform:'uppercase',color:'#3b82f6',marginBottom:8,fontWeight:700}}>💧 Hydration</div>
-        <div style={{fontSize:13,color:'#aaa',fontWeight:500,lineHeight:1.5}}>{tips.hydration}</div>
-      </div>
-
-      {/* Recovery & extras */}
-      <div style={{background:'#111',border:'1px solid #1f1f1f',borderTop:`3px solid ${AMBER}`,borderRadius:12,padding:'14px 16px',marginBottom:10}}>
-        <div style={{fontSize:10,letterSpacing:2,textTransform:'uppercase',color:AMBER,marginBottom:10,fontWeight:700}}>⚡ Recovery & Extras</div>
-        <div style={{marginBottom:10}}>
-          {tips.recovery.map((item,i)=>(
-            <div key={i} style={{fontSize:13,color:'#aaa',marginBottom:5,display:'flex',gap:8,alignItems:'flex-start'}}>
-              <span style={{color:AMBER,marginTop:1}}>›</span>{item}
-            </div>
-          ))}
-        </div>
-        <div style={{borderTop:'1px solid #1A1C20',paddingTop:10}}>
-          {tips.extras.map((item,i)=>(
-            <div key={i} style={{fontSize:13,color:'#aaa',marginBottom:6,lineHeight:1.4}}>{item}</div>
-          ))}
-        </div>
+      {/* Extras Section */}
+      <div style={{marginBottom: 24}}>
+        <div style={{fontSize:10,letterSpacing:3,textTransform:'uppercase',color:'var(--text-sec)',marginBottom:12,fontWeight:900, opacity: 0.6, marginLeft: 4}}>✨ Training Extras</div>
+        {tips.extras.map((item, i) => (
+          <BJJDayHabit 
+            key={i}
+            id={`extra-${i}`}
+            label={item}
+            isDone={isHabitDone(`extra-${i}`)}
+            toggle={() => toggleBjjHabit(dayIdx, `extra-${i}`)}
+          />
+        ))}
       </div>
     </div>
   );
 }
 
 export default function Training() {
-  const { goals, exerciseDone, toggleExercise, bjjDays, setBjjDays, setFreq, workoutDays, setWorkoutDays, setScFreq, scFreq, getSetLog, updateSetLog, getPrevSetLog, setLogs } = useApp();
+  const { exerciseDone, toggleExercise, bjjDays, setBjjDays, setFreq, workoutDays, setWorkoutDays, setScFreq, getSetLog, updateSetLog, getPrevSetLog, trainingLog, finishWorkout } = useApp();
 
   const today = new Date();
   const [selectedDate, setSelectedDate] = useState(today);
@@ -403,6 +501,8 @@ export default function Training() {
         setCountdown(prev => prev - 1);
       }, 1000);
     } else if (countdown === 0) {
+      // Countdown finished — start the workout
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTimerActive(true);
       setExpandedExIdx(0);
       setCountdown(null);
@@ -423,8 +523,14 @@ export default function Training() {
   const isWorkoutDay = workoutDays.includes(dayIdx);
   const exercises    = weekPlan[dayIdx] || [];
 
-  const remainingBjj     = Math.max(0, (bjjDays.length || 0));
-  const remainingWorkout = Math.max(0, (workoutDays.length || 0));
+  // This week (Mon–Sun): how many planned sessions are done, from the training log
+  const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dateToIdx(today));
+  const weekEnd   = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6);
+  const thisWeek  = trainingLog.filter(e => e.date >= dateKey(weekStart) && e.date <= dateKey(weekEnd));
+  const bjjDone     = new Set(thisWeek.filter(e => BJJ_TYPES.has(e.type)).map(e => e.date)).size;
+  const workoutDone = new Set(thisWeek.filter(e => !BJJ_TYPES.has(e.type)).map(e => e.date)).size;
+  const remainingBjj     = `${bjjDone}/${bjjDays.length || 0}`;
+  const remainingWorkout = `${workoutDone}/${workoutDays.length || 0}`;
   const totalDays = 7;
   const restDays = totalDays - new Set([...bjjDays, ...workoutDays]).size;
 
@@ -494,6 +600,9 @@ export default function Training() {
           </div>
         </div>
       </div>
+
+      {/* Log what you did today */}
+      <LogCard selectedDate={selectedDate} />
 
       {/* Timer Controls */}
       {isWorkoutDay && (
@@ -588,7 +697,6 @@ export default function Training() {
                   if (showDemo) setDemoEx(ex);
                   else setExpandedExIdx(nextIdx < exercises.length ? nextIdx : null);
                 }}
-                setLogs={setLogs}
               />
             </div>
           )) : (
@@ -600,10 +708,13 @@ export default function Training() {
           {timerActive && (
             <button
               onClick={() => {
-                if (window.confirm('Finish workout and save time?')) {
+                if (window.confirm('Finish workout and save it to your log?')) {
+                  // Saves time + every set to the training log, then resets this day's checklist
+                  finishWorkout(dateKey(selectedDate), dayIdx, Math.max(1, Math.round(timerSeconds / 60)), exercises.length);
                   setTimerActive(false);
-                  alert(`Workout finished in ${formatTime(timerSeconds)}!`);
+                  setTimerPaused(false);
                   setTimerSeconds(0);
+                  setExpandedExIdx(null);
                 }
               }}
               style={{
