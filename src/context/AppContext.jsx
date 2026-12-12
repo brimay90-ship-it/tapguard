@@ -165,6 +165,22 @@ export function AppProvider({ children }) {
   const removeLogEntry = (id) =>
     setTrainingLog(prev => prev.filter(e => e.id !== id));
 
+  // Add a batch from a Mat Log import (see data/matlogImport.js). Skips anything
+  // already imported, and gives each entry its own id (Date.now() alone would repeat).
+  const importEntries = ({ logs = [], journals = [] }) => {
+    const base = Date.now();
+    setTrainingLog(prev => {
+      const have = new Set(prev.map(e => e.matlogId).filter(Boolean));
+      const fresh = logs.filter(e => !have.has(e.matlogId)).map((e, i) => ({ ...e, id: base + i }));
+      return [...fresh, ...prev].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    });
+    setNotes(prev => {
+      const have = new Set(prev.map(n => n.matlogId).filter(Boolean));
+      const fresh = journals.filter(n => !have.has(n.matlogId)).map((n, i) => ({ ...n, id: base + logs.length + i }));
+      return [...fresh, ...prev];
+    });
+  };
+
   // Save a finished workout to the log (with every set's numbers), then
   // clear that day's checklist so it's fresh next week.
   const finishWorkout = (date, dayIdx, minutes, exerciseCount) => {
@@ -206,7 +222,7 @@ export function AppProvider({ children }) {
       bjjHabitsDone, toggleBjjHabit,
       notes, addNote, updateNote,
       sessions, addSession,
-      trainingLog, addLogEntry, removeLogEntry, finishWorkout,
+      trainingLog, addLogEntry, removeLogEntry, finishWorkout, importEntries,
       theme, setTheme,
       lowestComp, focusSkill, beltColor,
     }}>

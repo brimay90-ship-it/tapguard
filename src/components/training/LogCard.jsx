@@ -33,9 +33,18 @@ export default function LogCard({ selectedDate }) {
           {entries.map(e => {
             const t = LOG_TYPE[e.type] || LOG_TYPE.gi;
             const setCount = e.sets ? Object.keys(e.sets).length : 0;
+            // Imported entries (Mat Log) can carry minutes, distance, calories and an activity name
+            const stats = [
+              e.activity && e.activity !== 'treadmill' ? e.activity[0].toUpperCase() + e.activity.slice(1) : null,
+              e.minutes ? `${e.minutes} min` : null,
+              e.distanceMi ? `${e.distanceMi} mi` : null,
+              e.incline ? `${e.incline}% incline` : null,
+              e.kcal ? `${e.kcal} kcal` : null,
+              setCount ? `${setCount} sets` : null,
+            ].filter(Boolean);
             const detail = e.type === 'workout'
-              ? [e.minutes ? `${e.minutes} min` : null, setCount ? `${setCount} sets` : null].filter(Boolean).join(' · ')
-              : e.note;
+              ? [...stats, e.note].filter(Boolean).join(' · ')
+              : [e.note, ...stats].filter(Boolean).join(' · ');
             return (
               <div key={e.id} style={{
                 display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', marginBottom: 6,
