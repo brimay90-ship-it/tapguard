@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import { LOG_TYPE } from '../../data/logTypes';
-import { readMatLogFile, planMatLogImport } from '../../data/matlogImport';
+import { readMatLogFile, planMatLogImport, MAX_IMPORT_BYTES } from '../../data/matlogImport';
 
 const G = 'var(--accent)';
 const DARK = 'var(--bg-total)';
@@ -431,12 +431,13 @@ function ImportScreen() {
   const [plan, setPlan] = useState(null);
   const [error, setError] = useState('');
   const [done, setDone] = useState(null);
+  const [withLookalikes, setWithLookalikes] = useState(false);
 
-  const preview = (input) => {
+  const preview = (input, includeLookalikes = withLookalikes) => {
     setError(''); setDone(null); setPlan(null);
     try {
       const entries = readMatLogFile(input);
-      setPlan(planMatLogImport(entries, trainingLog, notes));
+      setPlan(planMatLogImport(entries, trainingLog, notes, { includeLookalikes }));
     } catch (err) {
       setError(err.message);
     }
@@ -444,14 +445,30 @@ function ImportScreen() {
 
   const onFile = async (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const content = await file.text();
-    setRaw(content);
-    preview(content);
     e.target.value = '';
+    if (!file) return;
+    setError(''); setDone(null); setPlan(null);
+    if (file.size > MAX_IMPORT_BYTES) {
+      setError("That file is too big to be a Mat Log export (over 5 MB).");
+      return;
+    }
+    try {
+      const content = await file.text();
+      setRaw(content);
+      preview(content);
+    } catch {
+      setError("Couldn't read that file. Try exporting it again, or paste its contents below.");
+    }
+  };
+
+  const toggleLookalikes = () => {
+    const next = !withLookalikes;
+    setWithLookalikes(next);
+    if (raw) preview(raw, next);
   };
 
   const runImport = () => {
+    if (!plan?.logs.length) return;
     importEntries(plan);
     setDone({ logs: plan.logs.length, journals: plan.journals.length });
     setPlan(null);
@@ -508,18 +525,34 @@ function ImportScreen() {
             {plan.logs.length} session{plan.logs.length === 1 ? '' : 's'}
             {plan.journals.length ? `, ${plan.journals.length} journal note${plan.journals.length === 1 ? '' : 's'}` : ''}
             {plan.duplicates ? ` · ${plan.duplicates} already imported` : ''}
+            {plan.repeats ? ` · ${plan.repeats} listed twice in the file` : ''}
             {plan.skipped.length ? ` · ${plan.skipped.length} skipped` : ''}
           </div>
+          {plan.lookalikes.length > 0 && (
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#f59e0b', padding: '6px 0 10px', cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", lineHeight: 1.4 }}>
+              <input type="checkbox" checked={withLookalikes} onChange={toggleLookalikes} style={{ marginTop: 2 }} />
+              <span>
+                {plan.lookalikes.length} session{plan.lookalikes.length === 1 ? ' looks' : 's look'} like {plan.lookalikes.length === 1 ? 'one' : 'ones'} you already logged by hand
+                ({plan.lookalikes.slice(0, 3).map(e => e.date).join(', ')}{plan.lookalikes.length > 3 ? '…' : ''}).
+                {withLookalikes ? ' Importing anyway.' : ' Tick to import anyway.'}
+              </span>
+            </label>
+          )}
           {plan.logs.map(e => (
             <div key={e.matlogId} style={{ fontSize: 12, color: 'var(--text-sec)', padding: '6px 0', borderBottom: '1px solid var(--border)', fontFamily: "'DM Sans', sans-serif" }}>
               {LOG_TYPE[e.type]?.icon} {describe(e)}
             </div>
           ))}
-          {plan.skipped.map((s, i) => (
+          {plan.skipped.slice(0, 20).map((s, i) => (
             <div key={i} style={{ fontSize: 12, color: '#f59e0b', padding: '6px 0', fontFamily: "'DM Sans', sans-serif" }}>
               Skipped {s.id || 'an entry'}: {s.reason}
             </div>
           ))}
+          {plan.skipped.length > 20 && (
+            <div style={{ fontSize: 12, color: '#f59e0b', padding: '6px 0', fontFamily: "'DM Sans', sans-serif" }}>
+              …and {plan.skipped.length - 20} more skipped
+            </div>
+          )}
           <button onClick={runImport} disabled={!plan.logs.length} style={btnStyle(!!plan.logs.length)}>
             {plan.logs.length ? `Import ${plan.logs.length}` : 'Nothing new to import'}
           </button>

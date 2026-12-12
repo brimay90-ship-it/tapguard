@@ -166,18 +166,26 @@ export function AppProvider({ children }) {
     setTrainingLog(prev => prev.filter(e => e.id !== id));
 
   // Add a batch from a Mat Log import (see data/matlogImport.js). Skips anything
-  // already imported, and gives each entry its own id (Date.now() alone would repeat).
+  // already imported (checked again here, so a double tap can't add twice), and
+  // gives each entry its own id above every existing one (Date.now() alone would repeat).
+  const nextIds = (list, count) => {
+    const top = list.reduce((m, x) => (typeof x.id === 'number' && x.id > m ? x.id : m), 0);
+    const start = Math.max(Date.now(), top + 1);
+    return Array.from({ length: count }, (_, i) => start + i);
+  };
   const importEntries = ({ logs = [], journals = [] }) => {
-    const base = Date.now();
     setTrainingLog(prev => {
       const have = new Set(prev.map(e => e.matlogId).filter(Boolean));
-      const fresh = logs.filter(e => !have.has(e.matlogId)).map((e, i) => ({ ...e, id: base + i }));
-      return [...fresh, ...prev].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      const fresh = logs.filter(e => e.matlogId && !have.has(e.matlogId));
+      const ids = nextIds(prev, fresh.length);
+      return [...fresh.map((e, i) => ({ ...e, id: ids[i] })), ...prev]
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     });
     setNotes(prev => {
       const have = new Set(prev.map(n => n.matlogId).filter(Boolean));
-      const fresh = journals.filter(n => !have.has(n.matlogId)).map((n, i) => ({ ...n, id: base + logs.length + i }));
-      return [...fresh, ...prev];
+      const fresh = journals.filter(n => n.matlogId && !have.has(n.matlogId));
+      const ids = nextIds(prev, fresh.length);
+      return [...fresh.map((n, i) => ({ ...n, id: ids[i] })), ...prev];
     });
   };
 
