@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import { weekPlan, bjjDayTips } from '../../data/weekPlan';
 import Calendar from './Calendar';
+import LogCard from './LogCard';
+import { BJJ_TYPES, dateKey } from '../../data/logTypes';
 
 const G     = '#0BF571';
 const AMBER = '#F0A020';
@@ -465,7 +467,7 @@ function BJJDayContent({ dayIdx }) {
 }
 
 export default function Training() {
-  const { exerciseDone, toggleExercise, bjjDays, setBjjDays, setFreq, workoutDays, setWorkoutDays, setScFreq, getSetLog, updateSetLog, getPrevSetLog } = useApp();
+  const { exerciseDone, toggleExercise, bjjDays, setBjjDays, setFreq, workoutDays, setWorkoutDays, setScFreq, getSetLog, updateSetLog, getPrevSetLog, trainingLog, finishWorkout } = useApp();
 
   const today = new Date();
   const [selectedDate, setSelectedDate] = useState(today);
@@ -521,8 +523,14 @@ export default function Training() {
   const isWorkoutDay = workoutDays.includes(dayIdx);
   const exercises    = weekPlan[dayIdx] || [];
 
-  const remainingBjj     = Math.max(0, (bjjDays.length || 0));
-  const remainingWorkout = Math.max(0, (workoutDays.length || 0));
+  // This week (Mon–Sun): how many planned sessions are done, from the training log
+  const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dateToIdx(today));
+  const weekEnd   = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6);
+  const thisWeek  = trainingLog.filter(e => e.date >= dateKey(weekStart) && e.date <= dateKey(weekEnd));
+  const bjjDone     = new Set(thisWeek.filter(e => BJJ_TYPES.has(e.type)).map(e => e.date)).size;
+  const workoutDone = new Set(thisWeek.filter(e => !BJJ_TYPES.has(e.type)).map(e => e.date)).size;
+  const remainingBjj     = `${bjjDone}/${bjjDays.length || 0}`;
+  const remainingWorkout = `${workoutDone}/${workoutDays.length || 0}`;
   const totalDays = 7;
   const restDays = totalDays - new Set([...bjjDays, ...workoutDays]).size;
 
@@ -592,6 +600,9 @@ export default function Training() {
           </div>
         </div>
       </div>
+
+      {/* Log what you did today */}
+      <LogCard selectedDate={selectedDate} />
 
       {/* Timer Controls */}
       {isWorkoutDay && (
@@ -697,10 +708,13 @@ export default function Training() {
           {timerActive && (
             <button
               onClick={() => {
-                if (window.confirm('Finish workout and save time?')) {
+                if (window.confirm('Finish workout and save it to your log?')) {
+                  // Saves time + every set to the training log, then resets this day's checklist
+                  finishWorkout(dateKey(selectedDate), dayIdx, Math.max(1, Math.round(timerSeconds / 60)), exercises.length);
                   setTimerActive(false);
-                  alert(`Workout finished in ${formatTime(timerSeconds)}!`);
+                  setTimerPaused(false);
                   setTimerSeconds(0);
+                  setExpandedExIdx(null);
                 }
               }}
               style={{

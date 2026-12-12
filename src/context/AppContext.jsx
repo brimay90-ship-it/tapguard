@@ -90,6 +90,10 @@ export function AppProvider({ children }) {
   const [notes,    setNotes]    = useState(saved.notes    ?? []);
   const [sessions, setSessions] = useState(saved.sessions ?? []);
 
+  // Training log — every class, open mat, drill session and finished workout, by date.
+  // Entry: { id, date: 'YYYY-MM-DD', type, note, minutes?, dayIdx?, sets? }
+  const [trainingLog, setTrainingLog] = useState(saved.trainingLog ?? []);
+
   // Theme — the CSS reads data-theme on <html>
   const [theme, setTheme] = useState(saved.theme ?? 'dark');
   useEffect(() => {
@@ -103,14 +107,14 @@ export function AppProvider({ children }) {
       nickname, belt, giPref, sex, weight, height, bodyType, styles, goals, comp,
       freq, scFreq, bjjDays, workoutDays,
       exerciseDone, setLogs, bjjHabitsDone,
-      notes, sessions, theme,
+      notes, sessions, trainingLog, theme,
     });
   }, [
     onboarded,
     nickname, belt, giPref, sex, weight, height, bodyType, styles, goals, comp,
     freq, scFreq, bjjDays, workoutDays,
     exerciseDone, setLogs, bjjHabitsDone,
-    notes, sessions, theme,
+    notes, sessions, trainingLog, theme,
   ]);
 
   // ── Actions ────────────────────────────────────────────────────────────────
@@ -127,9 +131,18 @@ export function AppProvider({ children }) {
   const getSetLog = (dayIdx, exIdx, setIdx) =>
     setLogs[`${dayIdx}-${exIdx}-${setIdx}`] || { reps: '', weight: '' };
 
-  // The set before this one — used as the placeholder for the next set
-  const getPrevSetLog = (dayIdx, exIdx, setIdx) =>
-    setIdx > 0 ? getSetLog(dayIdx, exIdx, setIdx - 1) : { reps: '', weight: '' };
+  // What you did for this set the last time you finished this day's workout
+  const getLastTimeSet = (dayIdx, exIdx, setIdx) => {
+    const last = trainingLog.find(e => e.type === 'workout' && e.dayIdx === dayIdx && e.sets);
+    return last?.sets?.[`${exIdx}-${setIdx}`] || { reps: '', weight: '' };
+  };
+
+  // Placeholder for a set: the set you just did, otherwise the same set last time
+  const getPrevSetLog = (dayIdx, exIdx, setIdx) => {
+    const before = setIdx > 0 ? getSetLog(dayIdx, exIdx, setIdx - 1) : {};
+    const last = getLastTimeSet(dayIdx, exIdx, setIdx);
+    return { reps: before.reps || last.reps || '', weight: before.weight || last.weight || '' };
+  };
 
   // Accepts either (…, 'reps', '8') or (…, { reps: '8', weight: '135' })
   const updateSetLog = (dayIdx, exIdx, setIdx, field, value) => {
@@ -146,6 +159,24 @@ export function AppProvider({ children }) {
   const addNote    = (note) => setNotes(prev => [{ ...note, id: Date.now() }, ...prev]);
   const updateNote = (id, data) => setNotes(prev => prev.map(n => (n.id === id ? { ...n, ...data } : n)));
   const addSession = (session) => setSessions(prev => [session, ...prev]);
+
+  const addLogEntry = (entry) =>
+    setTrainingLog(prev => [{ ...entry, id: Date.now() }, ...prev]);
+  const removeLogEntry = (id) =>
+    setTrainingLog(prev => prev.filter(e => e.id !== id));
+
+  // Save a finished workout to the log (with every set's numbers), then
+  // clear that day's checklist so it's fresh next week.
+  const finishWorkout = (date, dayIdx, minutes, exerciseCount) => {
+    const sets = {};
+    const prefix = `${dayIdx}-`;
+    Object.entries(setLogs).forEach(([k, v]) => {
+      if (k.startsWith(prefix) && (v.reps || v.weight)) sets[k.slice(prefix.length)] = v;
+    });
+    addLogEntry({ date, type: 'workout', note: '', minutes, dayIdx, sets, exerciseCount });
+    setSetLogs(prev => Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith(prefix))));
+    setExerciseDone(prev => Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith(prefix))));
+  };
 
   // ── Derived ────────────────────────────────────────────────────────────────
   const lowestComp = Object.entries(comp).sort((a, b) => a[1] - b[1])[0][0];
@@ -175,6 +206,7 @@ export function AppProvider({ children }) {
       bjjHabitsDone, toggleBjjHabit,
       notes, addNote, updateNote,
       sessions, addSession,
+      trainingLog, addLogEntry, removeLogEntry, finishWorkout,
       theme, setTheme,
       lowestComp, focusSkill, beltColor,
     }}>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { LOG_TYPE, dateKey } from '../../data/logTypes';
 
 const G     = '#4ade80';
 const AMBER = '#f59e0b';
@@ -7,7 +8,13 @@ const DAY_NAMES   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 export default function Calendar({ selectedDate, onSelectDate }) {
-  const { bjjDays, workoutDays } = useApp();
+  const { bjjDays, workoutDays, trainingLog } = useApp();
+
+  // date -> list of logged type colors, so days you actually trained get marked
+  const loggedByDate = {};
+  trainingLog.forEach(e => {
+    (loggedByDate[e.date] ||= []).push(LOG_TYPE[e.type]?.color || G);
+  });
   const [offset, setOffset] = useState(0);
   const [view, setView] = useState('week');
 
@@ -97,6 +104,7 @@ export default function Calendar({ selectedDate, onSelectDate }) {
           const isToday = today.getDate()===dayNum && today.getMonth()===dDate.getMonth() && today.getFullYear()===dDate.getFullYear();
           const bjj     = idxBjj(idx);
           const wkt     = idxWorkout(idx);
+          const logged  = loggedByDate[dateKey(dDate)] || [];
           const sel     = selectedDate && selectedDate.getDate()===dayNum && selectedDate.getMonth()===dDate.getMonth() && selectedDate.getFullYear()===dDate.getFullYear();
 
           let bg = 'transparent';
@@ -125,6 +133,9 @@ export default function Calendar({ selectedDate, onSelectDate }) {
               }}
             >
               <span style={{fontSize:11,fontWeight:isToday||sel?900:500,color: sel?'#000':isToday?'var(--text-pri)':color}}>{dayNum}</span>
+              {logged.length > 0 && (
+                <span style={{position:'absolute',top:2,right:3,fontSize:8,fontWeight:900,color: sel ? '#000' : logged[0]}}>✓</span>
+              )}
               {!sel && (bjj || wkt) && (
                 <div style={{display:'flex',gap:2,marginTop:1}}>
                   {bjj && <span style={{width:3,height:3,borderRadius:'50%',background:G,display:'inline-block'}}/>}
