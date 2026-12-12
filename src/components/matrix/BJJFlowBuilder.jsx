@@ -1,11 +1,11 @@
 import { useState, useMemo, useRef, useEffect, useCallback, createContext, useContext } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "../../context/AppContext";
-import { motion, AnimatePresence, useDragControls } from "framer-motion";
+import { motion, AnimatePresence, useDragControls } from "framer-motion"; // eslint-disable-line no-unused-vars
 import { TRANSITIONS } from '../../data/flowTransitions';
 
 // ─── Color system (Reactive) ──────────────────────────────────────────────────
-import { DATA, CAT, SKILL_COL } from "../../data/techniques";
+import { DATA, CAT, SKILL_COL, profColor, catColor, haptic } from "../../data/techniques";
 
 const TECH_VIDEOS = {
   // Submissions — Chokes
@@ -192,7 +192,7 @@ function Provider({ children }) {
   });
   const set = fn => setStore(p => {
     const n = typeof fn === "function" ? fn(p) : fn;
-    try { localStorage.setItem("tg_v4", JSON.stringify(n)); } catch { }
+    try { localStorage.setItem("tg_v4", JSON.stringify(n)); } catch { /* storage full */ }
     return n;
   });
   const rate = (id, prof, status, nc, ne) => set(p => ({ 
@@ -277,27 +277,6 @@ function DiamondCanvas({ focusId, fromId, fromAngle, path, adj, byId, store, onN
     setTimeout(() => onNavigate(nbId, angle), 350);
   };
 
-  const tech = byId[focusId];
-  if (!tech) return null;
-
-  const col = catColor(tech);
-  const allNbrs = (adj[focusId] || []).map(id => byId[id]).filter(Boolean);
-
-  const fromNode = fromId ? byId[fromId] : null;
-  const fromSlotIdx = fromAngle != null ? D4.indexOf(OPP_ANGLE[fromAngle]) : -1;
-  const slots = [null, null, null, null];
-  if (fromNode && fromSlotIdx >= 0) slots[fromSlotIdx] = fromNode;
-  const others = allNbrs.filter(nb => nb.id !== (fromId || -1));
-  let oi = 0;
-  for (let i = 0; i < 4; i++) {
-    if (!slots[i] && oi < others.length) slots[i] = others[oi++];
-  }
-  const spokes = slots.filter(Boolean);
-  const extraN = allNbrs.length - spokes.length;
-
-  const SC = 600;
-  const SVG_SIZE = 1200;
-
   // ── Pointer handlers ──
   const onPointerDown = useCallback((e) => {
     if (slideOut || dragRef.current.active) return;
@@ -341,6 +320,27 @@ function DiamondCanvas({ focusId, fromId, fromAngle, path, adj, byId, store, onN
       setLiveDrag({ x: 0, y: 0 });
     }
   }, []);
+
+  const tech = byId[focusId];
+  if (!tech) return null;
+
+  const col = catColor(tech);
+  const allNbrs = (adj[focusId] || []).map(id => byId[id]).filter(Boolean);
+
+  const fromNode = fromId ? byId[fromId] : null;
+  const fromSlotIdx = fromAngle != null ? D4.indexOf(OPP_ANGLE[fromAngle]) : -1;
+  const slots = [null, null, null, null];
+  if (fromNode && fromSlotIdx >= 0) slots[fromSlotIdx] = fromNode;
+  const others = allNbrs.filter(nb => nb.id !== (fromId || -1));
+  let oi = 0;
+  for (let i = 0; i < 4; i++) {
+    if (!slots[i] && oi < others.length) slots[i] = others[oi++];
+  }
+  const spokes = slots.filter(Boolean);
+  const extraN = allNbrs.length - spokes.length;
+
+  const SC = 600;
+  const SVG_SIZE = 1200;
 
   const totalPanX = slideOut ? -slideOut.x : panOffset.x + liveDrag.x;
   const totalPanY = slideOut ? -slideOut.y : panOffset.y + liveDrag.y;
@@ -858,14 +858,16 @@ function DetailSheet({ tech, path, adj, byId, onClose, onAddToPath, onRemoveFrom
   const inPath = path.includes(tech?.id);
 
   useEffect(() => {
+    // Load this technique's saved progress whenever a different technique opens
     const s = store.techs?.[tech?.id];
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setProf(s?.proficiency || 0);
     setStatus(s?.status || "Not started");
     setNotesCovered(s?.notesCovered || "");
     setNotesExtra(s?.notesExtra || s?.notes || "");
     setTab("info");
     setActiveVid(0);
-  }, [tech?.id]);
+  }, [tech?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   if (!tech) return null;
@@ -1414,11 +1416,10 @@ function Library({ onSelect, onBack }) {
   );
 }
 
-function Arsenal({ byId, adj, path, onBack, onLoadFlow, onNavigate, onAddToPath, onRemoveFromPath, embedded = false }) {
+function Arsenal({ byId, adj, path, onBack, onLoadFlow, onAddToPath, onRemoveFromPath, embedded = false }) {
   const { store, delFlow } = useA();
   const [activeFlow, setActiveFlow] = useState(null);
   const [detailId, setDetailId] = useState(null);
-  const [view, setView] = useState("saved");
   
   const detailTech = byId[detailId];
   const techPath = activeFlow ? (activeFlow.path || []) : path;
@@ -1567,8 +1568,6 @@ function Arsenal({ byId, adj, path, onBack, onLoadFlow, onNavigate, onAddToPath,
     if (!byCat[t.category]) byCat[t.category] = [];
     byCat[t.category].push({ t, info });
   });
-  const compReady = saved.filter(([, v]) => v.status === "Competition ready").length;
-  const needsWork = saved.filter(([, v]) => v.proficiency > 0 && v.proficiency < 4).length;
 
   return (
     <div style={{ ...(embedded ? { flex: 1, overflow: "hidden" } : { position: "absolute", inset: 0, zIndex: 400 }), background: 'var(--bg-page)', display: "flex", flexDirection: "column" }}>
@@ -1739,8 +1738,7 @@ const RECOMMENDED_WHITE = [
 ];
 
 
-function Onboarding({ belt, byId, onSelect, onSearch }) {
-  const isWhite = belt === "White";
+function Onboarding({ onSelect, onSearch }) {
   return (
     <div style={{
       position: "absolute", inset: 0, background: 'var(--bg-page)',
@@ -1896,7 +1894,7 @@ function BeltPicker({ onSelect }) {
 function App() {
   const adj = useMemo(() => buildGraph(), []);
   const byId = useMemo(() => { const m = {}; DATA.forEach(t => m[t.id] = t); return m; }, []);
-  const { store, saveFlow, setBelt } = useA();
+  const { store, saveFlow } = useA();
 
   const [focusId, setFocusId] = useState(null);
   const [fromId, setFromId] = useState(null);
@@ -1909,12 +1907,10 @@ function App() {
   const [matrixTab, setMatrixTab] = useState("techniques"); // 'techniques' | 'arsenal'
 
   // Onboarding
-  const [beltDone, setBeltDone] = useState(true);
+  const [beltDone] = useState(true);
   const [started, setStarted] = useState(false);
 
   const detailTech = detailId ? byId[detailId] : null;
-  const startTech = focusId ? byId[focusId] : null;
-  const flowTitle = startTech ? `${startTech.name} System` : "TAPGUARD";
 
   // angle: the D4 angle of the spoke that was tapped (from DiamondCanvas)
   function navigateTo(id, angle) {
@@ -1934,11 +1930,6 @@ function App() {
     setFromId(null); setFromAngle(null);
     setPath(v); setFocusId(v[0] || null);
     setNavKey(k => k + 1);
-    setDetailId(null);
-  }
-  function clear() {
-    setPath([]); setFocusId(null);
-    setFromId(null); setFromAngle(null);
     setDetailId(null);
   }
 
@@ -1964,7 +1955,7 @@ function App() {
       {/* Onboarding layers */}
       { /* Belt picker completely removed for beginners */}
       {beltDone && !started && (
-        <Onboarding belt={store.belt || "White"} byId={byId}
+        <Onboarding
           onSelect={id => { setStarted(true); navigateTo(id); }}
           onSearch={() => { setStarted(true); setScreen("library"); }}
         />

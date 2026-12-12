@@ -24,7 +24,6 @@ export default function NoteEditor({ note: existingNote, onClose }) {
     const raw = existingNote?.moves ?? [];
     return raw.map(m => typeof m === 'string' ? { name: m, count: 1 } : m);
   });
-  const [mi,       setMi]       = useState(''); // Move input
   const [feel,     setFeel]     = useState(existingNote?.feel     ?? null);
   const [category, setCategory] = useState(existingNote?.category ?? 'Techniques');
 

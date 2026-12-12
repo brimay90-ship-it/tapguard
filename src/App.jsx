@@ -1,30 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
-import Onboarding from './components/onboarding/Onboarding';
 import Dashboard from './components/dashboard/Dashboard';
-import BJJFlowBuilder from './components/matrix/BJJFlowBuilder';
-import Rolls from './components/rolls/Rolls';
-import Notes from './components/notes/Notes';
-import Training from './components/training/Training';
+
+// Screens other than Home load on demand, so the app opens faster on a phone.
+const Onboarding     = lazy(() => import('./components/onboarding/Onboarding'));
+const BJJFlowBuilder = lazy(() => import('./components/matrix/BJJFlowBuilder'));
+const Rolls          = lazy(() => import('./components/rolls/Rolls'));
+const Notes          = lazy(() => import('./components/notes/Notes'));
+const Training       = lazy(() => import('./components/training/Training'));
 import HamburgerMenu from './components/menu/HamburgerMenu';
 import ErrorBoundary from './components/common/ErrorBoundary';
 
-
-// ── Brand tokens (from Figma ColorSystem.tsx) ─────────────────────────────────
-export const t = {
-  bg:     '#080808', // Deep Void
-  bg2:    '#111214', // Carbon
-  bg3:    '#1A1C20', // Graphite
-  border: '#2A2D32', // Steel
-  smoke:  '#5A5D65', // Placeholder / muted
-  mist:   '#8A8D96', // Secondary text
-  cloud:  '#C8CAD0', // Body text
-  white:  '#FFFFFF',
-  green:  '#0BF571', // Guard Green
-  gold:   '#F0A020', // Submission Gold
-  ice:    '#00D4FF', // Ice Blue
-  red:    '#FF3B5C', // Submit Red
-};
 
 // ── Nav with SVG icons (Reactive) ─────────────────────────────────────────────
 const NAV = [
@@ -146,9 +132,13 @@ function Splash({ onDone }) {
 
 // ── Main app shell ────────────────────────────────────────────────────────────
 function MainApp() {
-  const { activeTab, setActiveTab, belt, beltColor, onboarded } = useApp();
+  const { activeTab, setActiveTab, onboarded } = useApp();
 
   const [tabKey, setTabKey] = useState(0);
+
+  // Only mount a tab once it's been opened; after that it stays mounted so it keeps its state.
+  const [visited, setVisited] = useState(() => new Set([activeTab]));
+  if (!visited.has(activeTab)) setVisited(prev => new Set(prev).add(activeTab));
 
   const handleTabSwitch = (tab) => {
     if (tab === activeTab) return;
@@ -156,12 +146,9 @@ function MainApp() {
     setTabKey(k => k + 1);
   };
 
-  if (!onboarded) return <Onboarding />;
+  if (!onboarded) return <Suspense fallback={null}><Onboarding /></Suspense>;
 
 
-  const beltLabel = belt
-    ? belt.charAt(0).toUpperCase() + belt.slice(1)
-    : 'Beginner';
 
   return (
     <div style={{
@@ -205,7 +192,8 @@ function MainApp() {
         padding: activeTab === 'matrix' ? '55px 0 0' : '55px 0 180px', // Clear header always
       }}>
         <ErrorBoundary name={activeTab.toUpperCase()}>
-          {NAV.map(tab => (
+          <Suspense fallback={null}>
+          {NAV.filter(tab => visited.has(tab.id)).map(tab => (
             <div key={tab.id} style={{
               display: activeTab === tab.id ? 'flex' : 'none',
               flexDirection: 'column',
@@ -220,6 +208,7 @@ function MainApp() {
               {tab.id === 'training' && <Training />}
             </div>
           ))}
+          </Suspense>
         </ErrorBoundary>
       </div>
 

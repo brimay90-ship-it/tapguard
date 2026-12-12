@@ -342,7 +342,7 @@ function SetTracker({ exercise, dayIdx, exIdx, exerciseDone, toggleExercise, get
 
 
 
-function BJJDayHabit({ id, label, isDone, toggle }) {
+function BJJDayHabit({ label, isDone, toggle }) {
   return (
     <div 
       onClick={toggle}
@@ -465,7 +465,7 @@ function BJJDayContent({ dayIdx }) {
 }
 
 export default function Training() {
-  const { goals, exerciseDone, toggleExercise, bjjDays, setBjjDays, setFreq, workoutDays, setWorkoutDays, setScFreq, scFreq, getSetLog, updateSetLog, getPrevSetLog, setLogs } = useApp();
+  const { exerciseDone, toggleExercise, bjjDays, setBjjDays, setFreq, workoutDays, setWorkoutDays, setScFreq, getSetLog, updateSetLog, getPrevSetLog } = useApp();
 
   const today = new Date();
   const [selectedDate, setSelectedDate] = useState(today);
@@ -499,6 +499,8 @@ export default function Training() {
         setCountdown(prev => prev - 1);
       }, 1000);
     } else if (countdown === 0) {
+      // Countdown finished — start the workout
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTimerActive(true);
       setExpandedExIdx(0);
       setCountdown(null);
@@ -684,7 +686,6 @@ export default function Training() {
                   if (showDemo) setDemoEx(ex);
                   else setExpandedExIdx(nextIdx < exercises.length ? nextIdx : null);
                 }}
-                setLogs={setLogs}
               />
             </div>
           )) : (

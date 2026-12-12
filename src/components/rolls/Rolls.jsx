@@ -334,7 +334,10 @@ export default function Rolls() {
   const viewfinderRef = useRef(null);
   const fileInputRef  = useRef(null);
 
-  useEffect(() => () => { clearInterval(timerRef.current); stopStream(); }, []);
+  useEffect(() => () => {
+    clearInterval(timerRef.current);
+    streamRef.current?.getTracks().forEach(t => t.stop());
+  }, []);
 
   useEffect(() => {
     if (phase === 'recording' && viewfinderRef.current && streamRef.current) {
@@ -362,7 +365,7 @@ export default function Rolls() {
       setPhase('recording');
       setRecSeconds(0);
       timerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
-    } catch (err) {
+    } catch {
       setCamError('Camera access denied — check your browser permissions.');
       setPhase('idle');
     }

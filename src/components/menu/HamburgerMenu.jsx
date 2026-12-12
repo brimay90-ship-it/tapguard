@@ -156,7 +156,7 @@ const TERMS = [
 ];
 
 // ─── BJJ Terminology Screen ────────────────────────────────────────────────────
-function TerminologyScreen({ onBack }) {
+function TerminologyScreen() {
   const [q, setQ] = useState('');
   const filtered = q.trim()
     ? TERMS.filter(t =>
@@ -622,7 +622,7 @@ export default function HamburgerMenu() {
       >
         {[0, 1, 2].map(i => (
           <span key={i} style={{
-            display: 'block', width: 18,
+            display: 'block',
             height: i === 1 ? 1.5 : 1.5,
             borderRadius: 2,
             background: '#888',
